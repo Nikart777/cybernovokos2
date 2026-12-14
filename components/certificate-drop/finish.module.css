@@ -18,13 +18,13 @@
 .dock {
     position:fixed; z-index:12; left:50%; translate:-50% 0; bottom:calc(16px + env(safe-area-inset-bottom,0px));
     display:flex; align-items:center; gap:clamp(14px,5vw,82px); width:max-content; max-width:calc(100% - 24px);
-    padding:7px 7px 7px 24px; border-radius:64px; background:#1b1b22de; backdrop-filter:blur(24px);
-    border:1px solid #ffffff24; box-shadow:0 10px 38px #0009; animation:rise .38s cubic-bezier(.16,.88,.25,1);
+    padding:7px 7px 7px 24px; border-radius:5px; background:#14141df7; backdrop-filter:blur(24px);
+    border:1px solid #ffffffde; box-shadow:3px 4px #08080b,4px 5px #ff4879; animation:rise .38s cubic-bezier(.16,.88,.25,1);
 }
 .dock button { display:flex; align-items:center; gap:16px; font-size:19px; font-weight:700; letter-spacing:-.03em }
 .dock .thumb { width:36px; aspect-ratio:5/7; transform:rotate(-8deg); border:1px solid #ffffff36; border-radius:5px; transition:transform .35s }
 .dock button:hover .thumb { transform:translateY(-5px) rotate(4deg) scale(1.16) }
-.dock a { --disc:38px; border-radius:32px; box-shadow:none; font-size:16px; padding-left:22px; gap:24px }
+.dock a { --disc:38px; border-radius:3px; box-shadow:none; font-size:16px; padding-left:22px; gap:24px }
 @keyframes rise { from { opacity:0; transform:translateY(50%) scale(.95) } }
 @media(max-width:760px) {
     .finish { background:radial-gradient(ellipse 75% 50% at 43% 35%,#92053575,transparent),#08080c }
@@ -35,7 +35,7 @@
     .dock { padding:5px 5px 5px 18px; gap:20px; bottom:calc(10px + env(safe-area-inset-bottom,0px)) }
     .dock .thumb { width:31px }
     .dock button { gap:10px; font-size:16px }
-    .dock a { --disc:34px; font-size:14px; padding-left:16px; gap:10px }
+    .dock a { --disc:34px; font-size:16px; padding-left:16px; gap:10px }
 }
 @media(max-width:360px) {
     .dock { gap:10px; padding-left:13px }

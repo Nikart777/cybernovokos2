@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Rotate3D, X } from "lucide-react";
+import { ArrowLeft, Play, Rotate3D, X } from "lucide-react";
 import { cardEffect, GiftConfig } from "./model";
-import HoloCard from "./HoloCard";
+import HoloCard, { CardLogo } from "./HoloCard";
 import s from "./viewer.module.css";
 
-type Props = {cfg: GiftConfig; paused: boolean; onClose: () => void};
+type Props = {cfg: GiftConfig; onOpening: () => void; paused: boolean; onClose: () => void};
 
-export default function CardViewer({ cfg, paused, onClose }: Props) {
+export default function CardViewer({ cfg, paused, onOpening, onClose }: Props) {
     const dialog = useRef<HTMLDialogElement>(null);
     const reduced = useReducedMotion();
     const still = paused || reduced;
@@ -83,18 +83,20 @@ export default function CardViewer({ cfg, paused, onClose }: Props) {
                             <HoloCard cfg={cfg} idle={false} tilt={false}/>
                         </div>
                         <div className={s.back} aria-hidden>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src="/logo new.png" alt="" draggable="false" />
+                            <CardLogo />
                             <div className={s.stamp} />
                             <span>Новокосино</span>
                         </div>
                     </motion.div>
                 </div>
             </div>
+            <div className={s.choices}>
+            <button type="button" className={s.play} onClick={onOpening}><Play size={18} />Как получатель откроет подарок</button>
             <div className={s.controls}>
                 <button type="button" className={s.resume} onClick={resume}><ArrowLeft />Вернуться в конструктор</button>
                 <button type="button" className={s.turn} onClick={flip} aria-pressed={back}
                     aria-label="Перевернуть сертификат"><Rotate3D /></button>
+            </div>
             </div>
         </div>
     </dialog>;

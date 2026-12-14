@@ -140,6 +140,7 @@ export default function Specimen({ paused, image }: { paused: boolean; image: st
     return (
         <div className={css.art} aria-hidden="true">
             <div className={css.streaks} />
+            <div className={css.sweep} key={"cut-" + image}><i/><i/><i/></div>
             {/* The browser selects one transparent WebP at the physical display size. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img key={image} className={css.pad} src={`/certificate-drop/${image}.webp`}

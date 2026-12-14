@@ -1,5 +1,5 @@
 .root {
-    --reel-pink: #ff2e63;
+    --reel-pink: var(--reveal, #ff2e63);
     --reel-cyan: #00f0ff;
     --reel-width: clamp(122px, min(35vw, 26vh), 236px);
     --reel-gap: clamp(10px, 1.15vw, 18px);
@@ -15,12 +15,10 @@
     isolation: isolate;
     overflow: hidden;
     padding-block: var(--reel-pad);
-    background:
-        radial-gradient(ellipse 42% 70% at 50% 50%, #ff2e6326, transparent),
-        linear-gradient(180deg, #07070a, #101018 50%, #07070a);
+    background:radial-gradient(ellipse at center,#101018 28%,transparent 75%);
 }
 
-/* Shaded sides leave the central photo readable at any track position. */
+/* Keep the middle panels readable as they cross the marker. */
 .window::before, .window::after {
     content: "";
     pointer-events: none;
@@ -29,7 +27,7 @@
     z-index: 1;
 }
 .window::before {
-    background: linear-gradient(90deg, #07070aec, #07070a55 22%, transparent 42% 58%, #07070a55 78%, #07070aec);
+    background: linear-gradient(90deg, #08080cbf, #07070a55 17%, transparent 34% 66%, #07070a55 83%, #08080cbf);
 }
 .window::after {
     background:
@@ -53,47 +51,34 @@
 .gift, .zone, .focus, .finish {
     width: var(--reel-width);
     height: var(--reel-height);
-    border-radius: 12px;
+    border-radius: 5px;
     position: relative;
 }
 .zone {
     overflow: hidden;
     isolation: isolate;
     background: #15151f;
-    border: 1px solid #ffffff26;
+    border: 2px solid #dfdfea;
     color: #fff;
     transition: opacity .32s;
 }
-.zone img {
+.zone > svg {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-    object-fit: cover;
     z-index: -1;
 }
 .zone span {
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    height: 100%;
-    padding: 0 6px 11%;
-    background: linear-gradient(180deg, transparent 32%, #06060c66 60%, #06060cfa);
-    font: 650 clamp(13px, calc(var(--reel-width) * .083), 19px)/1.15 var(--font-inter), sans-serif;
-}
-.zone::after {
     position: absolute;
-    content: "";
-    bottom: 0;
-    left: 20%;
-    width: 60%;
-    height: 3px;
-    background: var(--reel-cyan);
-    box-shadow: 0 0 14px var(--reel-cyan);
-}
-.slot:nth-child(even) .zone::after {
-    background: var(--reel-pink);
-    box-shadow: 0 0 14px var(--reel-pink);
+    left: 0;
+    right: 0;
+    bottom: 8%;
+    text-align: center;
+    transform: rotate(-3deg);
+    white-space: nowrap;
+    letter-spacing: -.035em;
+    font: italic 900 calc(var(--reel-width) * .115)/1.05 var(--font-inter), sans-serif;
 }
 
 .gift { background: #15151f }
@@ -111,17 +96,17 @@
     pointer-events: none;
 }
 .focus {
-    border: 2px solid var(--reel-pink);
+    border: 3px solid #ff5986;
     box-shadow: 0 0 28px #ff2e634d, inset 0 0 24px #ff2e6322;
 }
 .focus::before, .focus::after {
     content: "";
     position: absolute;
     left: 50%;
-    width: 24px;
-    height: 15px;
-    margin-left: -12px;
-    background: var(--reel-pink);
+    width: 32px;
+    height: 19px;
+    margin-left: -16px;
+    background: #ff5280;
     clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 .focus::before { top: -22px }
@@ -168,20 +153,11 @@
 }
 
 .open {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    min-height: 56px;
+    composes: primary from "./action.module.css";
     margin: 24px auto 0;
-    padding: 12px 28px;
-    border-radius: 12px;
-    background: var(--reel-pink);
-    color: #07070a;
-    font: 700 17px/1.2 var(--font-inter), sans-serif;
 }
-.open:focus-visible { outline: 2px solid var(--reel-cyan); outline-offset: 4px }
-.open:disabled { opacity: .65 }
+.root .open { display: flex; width: fit-content }
+.open > svg { order: 1 }
 
 @media (prefers-reduced-motion: reduce) {
     .root[data-reel-state="won"] .gift, .root[data-reel-state="won"] .focus, .zone {
@@ -190,3 +166,10 @@
     }
     .finish { display: none }
 }
+.root[data-reel-state=spinning] .zone { animation:tunnel 3.66s ease-out both }
+@keyframes tunnel {
+    0% { transform:skewX(0) scale(.93) }
+    22% { transform:skewX(-7deg) scale(.91) }
+    72% { transform:skewX(0) scale(1) }
+}
+@media (prefers-reduced-motion: reduce) { .root[data-reel-state=spinning] .zone { animation:none } }

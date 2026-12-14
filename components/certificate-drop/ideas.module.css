@@ -1,0 +1,61 @@
+.ideas { padding:clamp(36px,4vw,70px) 0 clamp(58px,6.6vw,112px); background:#09090d }
+.head { display:flex; align-items:center; justify-content:space-between; margin-bottom:22px; gap:12px }
+.head h2 { font:italic 900 clamp(30px,3.8vw,60px)/1.07 var(--font-tactic),sans-serif; letter-spacing:-.02em; text-transform:uppercase; text-wrap:balance }
+.arrows { display:flex; align-items:center; gap:8px; flex:none }
+.arrows button { display:grid; place-items:center; width:50px; height:50px; background:#fff; color:#07070a; border-radius:3px; box-shadow:3px 4px #060609,4px 5px #ff4879; transition:background .22s,transform .25s }
+.arrows button:disabled { background:#15151b; box-shadow:inset 0 0 0 1px #ffffff2b; color:#b0b0bb; cursor:default }
+.arrows button:hover:not(:disabled) { background:var(--pink); transform:translateY(-2px) }
+.rail {
+    --gap:clamp(15px,1.65vw,26px);
+    display:flex; position:relative; gap:var(--gap); padding:6px 0 10px;
+    overflow-x:auto; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; scrollbar-width:none;
+}
+.rail::-webkit-scrollbar { display:none }
+.rail > * { scroll-snap-align:start; flex-shrink:0 }
+.rail :is(button):focus-visible { outline-offset:-4px; outline:3px solid var(--cyan) }
+.idea { --tone:#ff5684; flex:0 0 calc((100% - var(--gap) * 2) / 3); min-width:0; display:flex; flex-direction:column; align-items:flex-start }
+.idea:nth-child(3n+2) { --tone:#51e6ff }
+.idea:nth-child(3n) { --tone:#ffc45b }
+.image {
+    position:relative; width:100%; aspect-ratio:2.08; margin-bottom:25px; overflow:hidden;
+    background:radial-gradient(#0006 1.15px,transparent 1.6px) center / 6px 6px,
+        radial-gradient(ellipse at 63% 108%,color-mix(in srgb,var(--tone) 48%,transparent),transparent 80%), #17171e;
+    border-radius:4px; border:2px solid #eeeef7;
+}
+.image::before { content:""; position:absolute; inset:0; background:var(--tone); clip-path:polygon(0 42%,37% 33%,20% 27%,60% 19%,50% 12%,100% 0,100% 50%,72% 58%,85% 65%,40% 74%,46% 80%,0 89%); opacity:.25 }
+.image img { position:absolute; inset:-6% 0; height:112%; width:100%; object-fit:contain; filter:drop-shadow(2px 6px 0 #07070ab8); transition:transform .65s cubic-bezier(.15,.83,.3,1.17) }
+.idea:hover img { transform:rotate(6deg) scale(1.05) }
+.idea:nth-child(even):hover img { transform:rotate(-7deg) scale(1.07) }
+.idea h3 { font-size:clamp(24px,2.1vw,35px); letter-spacing:-.045em }
+.idea p { flex:1; font-size:clamp(17px,1.19vw,20px); margin:14px 0 24px; color:#d5d4dd; max-width:42ch }
+.balance { font-size:clamp(16px,1.17vw,19px); line-height:1.35; color:var(--tone); font-weight:650; border-top:1px solid var(--line); width:100%; padding:16px 0 18px }
+.idea button { width:calc(100% - 6px); margin-left:1px; font-size:clamp(16px,1.22vw,20px) }
+.rate { margin:16px 0 20px; font-size:16px; color:var(--muted) }
+.rate a { text-decoration:underline; text-underline-offset:3px }
+.guides { display:flex; gap:10px 38px; flex-wrap:wrap; border-bottom:1px solid var(--line); padding-bottom:clamp(26px,3.2vw,52px); margin-bottom:clamp(30px,3.8vw,60px) }
+.guides a { font-size:clamp(17px,1.3vw,22px); font-weight:580; letter-spacing:-.03em; min-height:44px; display:inline-flex; gap:10px; align-items:center; justify-content:space-between; transition:color .22s }
+.guides a:hover,.rate a:hover { color:var(--cyan) }
+.guides svg { color:var(--pink) }
+.rail[data-slider=holidays] { gap:12px }
+.rail[data-slider=holidays] button {
+    display:flex; align-items:center; gap:26px; padding:16px 21px; border:1px solid #ffffff30;
+    border-radius:3px; font-style:italic; font-size:clamp(17px,1.38vw,22px); font-weight:720; min-height:60px;
+    background:#17171d; transition:background .22s,color .22s;
+}
+.rail[data-slider=holidays] svg { width:21px; color:var(--pink) }
+.rail[data-slider=holidays] button:hover { background:#262630 }
+@media (max-width:970px) {
+    .idea { flex-basis:calc((100% - var(--gap)) / 2) }
+    .guides { flex-direction:column; gap:4px }
+}
+@media (max-width:640px) {
+    .idea { flex-basis:min(89%,385px) }
+    .head { margin-bottom:14px }
+    .head h2 { font-size:clamp(22px,6.2vw,36px) }
+    .arrows { gap:6px }
+    .arrows button { width:44px; height:44px }
+    .image { margin-bottom:20px; aspect-ratio:1.88 }
+    .idea p { margin:11px 0 20px }
+    .guides a { padding-block:6px; max-width:none }
+    .balance { padding-block:13px }
+}

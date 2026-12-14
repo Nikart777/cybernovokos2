@@ -24,13 +24,22 @@ export default function GiftFinish({cfg, started, paused, modal, preview}: Props
         const studio = document.getElementById("studio");
         const finish = end.current;
         if (!studio || !finish) return;
-        const update = () => setDock(studio.getBoundingClientRect().bottom <= 0 &&
-            finish.getBoundingClientRect().top >= window.innerHeight);
-        const observer = new IntersectionObserver(update);
-        observer.observe(studio);
-        observer.observe(finish);
-        update();
-        return () => observer.disconnect();
+        // Leave the panels and sliders clear while scrolling down. Offer the shortcut on the way back.
+        let last = window.scrollY, shown = false;
+        const update = () => {
+            const y = window.scrollY;
+            if (Math.abs(y - last) < 14) return;
+            const returning = y < last;
+            last = y;
+            const visible = returning && studio.getBoundingClientRect().bottom <= 0 &&
+                finish.getBoundingClientRect().top >= window.innerHeight;
+            if (shown !== visible) {
+                shown = visible;
+                setDock(visible);
+            }
+        };
+        window.addEventListener("scroll", update, {passive:true});
+        return () => window.removeEventListener("scroll", update);
     }, []);
 
     return <>

@@ -1,15 +1,16 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { ArrowRight, Check, Mail, X } from "lucide-react";
+import { ArrowRight, Check, Mail, Pencil, X } from "lucide-react";
 import type { PublicOrder } from "@/lib/gift-drop/orders";
 import { track } from "./model";
 import s from "./recipient-email.module.css";
+import action from "./action.module.css";
 
 type Preview = { subject: string; html: string; token: string };
-type Props = { orderId: string; initial: PublicOrder["recipientEmailState"]; buttonClass: string };
+type Props = { orderId: string; initial: PublicOrder["recipientEmailState"] };
 
-export default function RecipientEmail({ orderId, initial, buttonClass }: Props) {
+export default function RecipientEmail({ orderId, initial }: Props) {
     const dialog = useRef<HTMLDialogElement>(null);
     const title = useRef<HTMLHeadingElement>(null);
     const [buyer, setBuyer] = useState("");
@@ -88,7 +89,7 @@ export default function RecipientEmail({ orderId, initial, buttonClass }: Props)
 
     return (
         <>
-            <button type="button" className={buttonClass} aria-haspopup="dialog" onClick={() => {
+            <button type="button" className={action.secondary} aria-haspopup="dialog" onClick={() => {
                 dialog.current?.showModal();
                 focusHeading();
             }}>
@@ -107,9 +108,12 @@ export default function RecipientEmail({ orderId, initial, buttonClass }: Props)
                 onClick={(event) => { if (event.target === event.currentTarget) close(); }}
             >
                 <form onSubmit={submit} className={s.form}>
-                    <button type="button" className={s.close} aria-label="Закрыть" onClick={close} disabled={busy}>
+                    <button type="button" className={`${action.icon} ${s.close}`} aria-label="Закрыть" onClick={close} disabled={busy}>
                         <X size={20} aria-hidden />
                     </button>
+                    <p className={s.marker}>
+                        {complete ? "Статус отправки" : preview ? "Шаг 2 из 2" : "Шаг 1 из 2"}
+                    </p>
                     <h2 id="gift-email-title" ref={title} tabIndex={-1} className={s.title}>
                         {complete ? label : preview ? "Проверьте письмо" : "Подарок на почту"}
                     </h2>
@@ -121,7 +125,9 @@ export default function RecipientEmail({ orderId, initial, buttonClass }: Props)
                                     : "Не удалось подтвердить отправку. Чтобы не отправить два письма, мы остановили повторную отправку. Уточните у получателя, пришло ли письмо."}
                                 {" "}Вы также можете скопировать ссылку и передать её лично.
                             </p>
-                            <button type="button" className={s.primary} onClick={close}>Готово</button>
+                            <button type="button" className={`${action.primary} ${s.submit}`} onClick={close}>
+                                Готово <Check size={20} aria-hidden />
+                            </button>
                         </>
                     ) : (
                         <div className={s.content}>
@@ -138,10 +144,10 @@ export default function RecipientEmail({ orderId, initial, buttonClass }: Props)
                                         <p className={s.subject}>Адрес получателя</p>
                                         <p className={s.address}>{recipient.trim()}</p>
                                         <button className={s.edit} type="button" disabled={busy} onClick={() => { resetView(); focusHeading(); }}>
-                                            Исправить адрес
+                                            <Pencil size={15} aria-hidden /> Исправить адрес
                                         </button>
                                         <p className={s.note}>
-                                            Письмо уйдёт сразу. По ссылке получатель сможет забрать подарок. Отменить отправку или изменить адрес после этого нельзя.
+                                            Письмо с личной ссылкой на подарок уйдёт сразу. После отправки исправить адрес или отозвать письмо нельзя.
                                         </p>
                                         <label className={s.confirm}>
                                             <input id="gift-email-confirm" type="checkbox" required disabled={busy} checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
@@ -151,7 +157,7 @@ export default function RecipientEmail({ orderId, initial, buttonClass }: Props)
                                 ) : (
                                     <>
                                         <p className={s.note}>
-                                            Получатель увидит сумму и промокод только внутри кейса. Дальше вы сможете проверить письмо перед отправкой.
+                                            На следующем шаге вы увидите письмо. Сумму и промокод получатель узнает, когда откроет кейс.
                                         </p>
                                         <label htmlFor="gift-email-recipient">Почта получателя</label>
                                         <input id="gift-email-recipient" type="email" placeholder="friend@example.com" autoComplete="off"
@@ -163,7 +169,7 @@ export default function RecipientEmail({ orderId, initial, buttonClass }: Props)
                                     </>
                                 )}
                                 {error && <p className={s.error} role="alert">{error}</p>}
-                                <button className={s.primary} type="submit" disabled={busy || (!!preview && !confirmed)}>
+                                <button className={`${action.primary} ${s.submit}`} type="submit" disabled={busy || (!!preview && !confirmed)}>
                                     <span aria-live="polite">
                                         {busy
                                             ? preview ? "Отправляем…" : "Проверяем…"

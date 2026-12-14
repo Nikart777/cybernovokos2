@@ -1,0 +1,81 @@
+.story {
+    --gap:clamp(20px,2.4vw,36px);
+    padding-block:clamp(52px,6.6vw,108px);
+    background:radial-gradient(ellipse at 68% 66%,#27192b,transparent 58%),#111117;
+    border-block:3px solid #060609; isolation:isolate; overflow:hidden;
+}
+.story a { flex:none }
+.frames { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--gap); margin-top:clamp(26px,3.8vw,60px) }
+.frames li { --screen:#b41642; --line:#ff4879; min-width:0 }
+.frames li:nth-child(2) { --screen:#057b9f; --line:#51e6ff; --angle:1.75deg }
+.frames li:nth-child(3) { --screen:#6c328d; --line:#dd86ff }
+.scene {
+    isolation:isolate; position:relative; aspect-ratio:1.79; background:var(--screen); transform:rotate(var(--angle,-1.7deg));
+    border:3px solid #fefeff; box-shadow:4px 5px #060609; margin:0 6px 32px;
+}
+.scene::before {
+    content:""; position:absolute; inset:0; z-index:-1;
+    background:radial-gradient(circle,#100818ab 1px, transparent 1.5px) center/6px 6px,
+        repeating-conic-gradient(from 13deg,#08081145 0 1.5deg,transparent 2deg 9deg, #fff4 9.1deg 9.5deg,transparent 9.6deg 17deg),
+        radial-gradient(ellipse,var(--line) 4%,transparent 80%);
+}
+.draw { position:absolute; width:100%; height:104%; top:-2%; left:0; overflow:visible; stroke-width:revert }
+.draw g { transform-box:fill-box; transform-origin:center }
+.draw g path { stroke-width:inherit }
+.number {
+    position:absolute; left:-9px; top:-11px; background:#fff; color:#07070a;
+    border:3px solid #07070b; padding:6px 10px 5px; transform:skew(-10deg);
+    font:italic 950 clamp(19px,1.9vw,30px)/1 var(--font-tactic),sans-serif;
+    box-shadow:3px 3px var(--line),5px 5px #09090d;
+}
+.frames li h3 { font-weight:800; letter-spacing:-.036em; font-size:clamp(24px,2.1vw,36px); font-style:italic }
+.frames p { color:#d5d5e0; margin-top:12px; font-size:clamp(17px,1.24vw,21px); line-height:1.42; max-width:42ch }
+@media(prefers-reduced-motion:no-preference) {
+    .frames [data-live] .main { animation:land .82s cubic-bezier(.15,.83,.2,1.12) both }
+    .frames [data-live] .pop { animation:blast .78s .06s cubic-bezier(.23,.82,.29,1.18) both }
+    .frames [data-live] .stars { animation:blast .64s .29s ease-out both }
+    .frames [data-live] .wind { stroke-dasharray:105; animation:draw .95s .1s ease-out both }
+    .frames [data-live] .mail { animation:letter 1.22s .14s cubic-bezier(.15,.79,.2,1) both }
+    .frames [data-live] .seal { animation:land .6s .6s cubic-bezier(.2,.8,.25,1.15) both }
+    .frames [data-live] .lid { animation:lid 1.35s .58s cubic-bezier(.45,.03,.24,1) both }
+    .frames [data-live] .number { animation:stamp .43s .2s cubic-bezier(.27,.96,.29,1.24) both }
+    .frames [data-live] .scene::after {
+        content:""; position:absolute; inset:-4% -3%; background:var(--line);
+        clip-path:polygon(0 0,93% 0,61% 41%,100% 20%,53% 96%,0 100%);
+        animation:cut .58s cubic-bezier(.19,.86,.27,1) both;
+        pointer-events:none;
+    }
+    @media(min-width:761px) {
+        .frames li:nth-child(2) .scene { --wait:.11s }
+        .frames li:nth-child(3) .scene { --wait:.22s }
+        .frames [data-live] .main, .frames [data-live] .scene::after { animation-delay:var(--wait,0s) }
+    }
+}
+@keyframes land {
+    from { transform:translateX(-22%) scale(.6) rotate(-17deg); opacity:.1 }
+    52% { transform:translateX(1%) scale(1.09) rotate(4deg); opacity:1 }
+    to { transform:none }
+}
+@keyframes cut {
+    from { transform:translateX(-44%) scale(.4,1); opacity:0 }
+    27% { opacity:1 }
+    to { transform:translateX(73%) scale(.04,1); opacity:0 }
+}
+@keyframes blast { from { transform:scale(.3) rotate(-17deg);opacity:0 } to { transform:none;opacity:1 } }
+@keyframes draw { from { stroke-dashoffset:108 } to { stroke-dashoffset:0 } }
+@keyframes stamp { from { scale:1.45; rotate:-12deg; opacity:0 } }
+@keyframes letter { 0%,32% { transform:translateY(42%) } 63% { transform:translateY(-13%) } to { transform:none } }
+@keyframes lid { 0%,100% { transform:none } 13% { transform:translateY(6%) } 38% { transform:translate(-5%,-38%) rotate(-12deg) } 63% { transform:translateY(3%) } 81% { transform:translateY(-6%) } }
+@media(max-width:970px) {
+    .frames .number { padding:4px 6px; font-size:16px }
+    .frames li h3 { font-size:22px }
+}
+@media(max-width:760px) {
+    .frames { grid-template-columns:1fr; gap:40px; margin-top:26px }
+    .frames li { width:min(100%,470px); justify-self:center }
+    .frames li h3 { font-size:26px }
+    .frames li p { margin-top:9px }
+    .frames .scene { margin-bottom:22px; aspect-ratio:2.16 }
+    .frames .number { font-size:20px; padding:6px 9px }
+    .story a { margin-top:10px }
+}

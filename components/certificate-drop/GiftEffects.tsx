@@ -5,7 +5,7 @@ import fx from "./effects.module.css";
 type StyleVars = CSSProperties & Record<`--${string}`, number | string>;
 
 export function Emblem({ id }: { id: EffectId }) {
-    return <span aria-hidden className={fx.emblem} style={{ backgroundImage: `url(/certificate-drop/effects/${id}.svg)` }} />;
+    return <span aria-hidden className={fx.emblem} data-emblem={id} />;
 }
 
 // The ornament and the opening animation are independent of the selected

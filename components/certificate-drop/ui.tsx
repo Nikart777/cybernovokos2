@@ -3,7 +3,7 @@
 import React, { forwardRef, useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Check, Copy, Gift, Link2 } from "lucide-react";
-import s from "./drop.module.css";
+import action from "./action.module.css";
 import { digitGroups, mulberry32, track } from "./model";
 
 /* ── Primary action: open the checkout ───────────────────────────────── */
@@ -23,9 +23,9 @@ export const BuyButton = forwardRef<HTMLButtonElement, BuyProps>(function BuyBut
     ref,
 ) {
     const sizes = {
-        sm: "h-11 px-4 text-[14px] gap-2 rounded-xl",
-        md: "h-14 px-6 text-[16px] gap-2.5 rounded-2xl",
-        lg: "h-16 px-8 text-[17px] sm:text-[18px] gap-3 rounded-2xl",
+        sm: "[--disc:32px]",
+        md: "",
+        lg: "min-h-16",
     };
     return (
         <button
@@ -35,17 +35,17 @@ export const BuyButton = forwardRef<HTMLButtonElement, BuyProps>(function BuyBut
                 track("cert_drop_buy_open", { place, nominal });
                 onBuy(place);
             }}
-            className={`${s.buy} inline-flex items-center justify-center font-inter font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0d0a1c] ${sizes[size]} ${className}`}
+            className={`${action.primary} ${sizes[size]} ${className}`}
         >
-            <Gift className={size === "sm" ? "h-4 w-4" : "h-5 w-5"} aria-hidden />
             <span>
                 {label}
                 {withPrice && (
-                    <span className="font-semibold opacity-90">
+                    <span>
                         {" "}за {digitGroups(nominal).join(" ")}&nbsp;₽
                     </span>
                 )}
             </span>
+            <Gift aria-hidden />
         </button>
     );
 });
@@ -89,10 +89,10 @@ export function CopyLink({
         <button
             type="button"
             onClick={copy}
-            className={`inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-5 font-inter text-[15px] font-semibold text-white transition-colors hover:bg-white/[0.09] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${className}`}
+            className={`${action.primary} ${className}`}
         >
-            {done ? <Check className="h-4 w-4 text-[#7CF5FF]" aria-hidden /> : <Icon className="h-4 w-4" aria-hidden />}
             <span aria-live="polite">{done ? doneLabel : label}</span>
+            {done ? <Check aria-hidden /> : <Icon aria-hidden />}
         </button>
     );
 }

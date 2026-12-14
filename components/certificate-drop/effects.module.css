@@ -2,6 +2,11 @@
     display:block; height:100%; width:100%;
     background:center / contain no-repeat;
 }
+/* Shared vector sprites keep the particle count independent of the SVG markup. */
+.emblem[data-emblem="bolt"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='i0' x2='.32' y2='1'%3E%3Cstop stop-color='%23f8ffff'/%3E%3Cstop offset='.39' stop-color='%2339e5ff'/%3E%3Cstop offset='.67' stop-color='%23047dff'/%3E%3Cstop offset='1' stop-color='%23624aff'/%3E%3C/linearGradient%3E%3ClinearGradient id='i1' x1='0' y1='.1' x2='.88' y2='.8'%3E%3Cstop stop-color='%23faffff'/%3E%3Cstop offset='.3' stop-color='%237cffff'/%3E%3Cstop offset='.52' stop-color='%2314cdff'/%3E%3Cstop offset='1' stop-color='%232360ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23i0)' d='m27 5 24-3-13 22 17-2 2 4-39 36-2-2 10-22-17 2-2-4Z'/%3E%3Cpath fill='%23123cc2' d='m51 2 1 4-10 17.5-4 .5zM7 36l22-3-3 5-17 2z'/%3E%3Cpath fill='url(%23i1)' d='M27 5 7 36l22-3-13 27 39-38-20 2L51 2Z'/%3E%3Cpath fill='%23caffff' d='M27 5 7 36l9-5L30 9l21-7Z'/%3E%3Cpath fill='%2300a0ff' d='m51 2-16 22-6 4L43 7Z'/%3E%3Cpath fill='%2395ffff' d='m29 28 6-4 20-2-10 5Z'/%3E%3Cpath fill='%232254ed' d='m16 60 39-38-10 5-20 22Z'/%3E%3Cpath fill='%231e7fff' d='m7 36 9-5 19-2-6 4Z'/%3E%3Cpath fill='%2388feff' d='m29 33 6-4-10 20-9 11Z'/%3E%3Cpath fill='%23fff' d='M14 25 27 5l13-1.6L28 7Zm15 3 6-4 16-1.6-16 3.1Z'/%3E%3C/svg%3E") }
+.emblem[data-emblem="hearts"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='i0' x2='.34' y2='1'%3E%3Cstop stop-color='%23ffd4ef'/%3E%3Cstop offset='.34' stop-color='%23ff4698'/%3E%3Cstop offset='.8' stop-color='%23cb0042'/%3E%3Cstop offset='1' stop-color='%23ff1d78'/%3E%3C/linearGradient%3E%3CradialGradient id='i1' cx='.23' cy='.03' r='1'%3E%3Cstop stop-color='%23ffb3da'/%3E%3Cstop offset='.42' stop-color='%23ff388a'/%3E%3Cstop offset='.77' stop-color='%23ff084d'/%3E%3Cstop offset='1' stop-color='%23bc003b'/%3E%3C/radialGradient%3E%3ClinearGradient id='i2' x2='.2' y2='1'%3E%3Cstop stop-color='%23fff5fc'/%3E%3Cstop offset='1' stop-color='%23ff8bcc' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23i0)' d='M32 59C26 54 3 39 3 24 3 7 21 3 32 14 43 3 61 7 61 24c0 15-23 30-29 35Z'/%3E%3Cpath fill='%23ff83bf' d='M3 24 11 28l21 31C24 53 3 39 3 24Z'/%3E%3Cpath fill='%23a30035' d='m61 24-9 4-20 31c8-6 29-20 29-35Z'/%3E%3Cpath fill='%23f40055' d='m11 28 21 11v20Z'/%3E%3Cpath fill='%23ff579a' d='M32 59V39l20-11Z'/%3E%3Cpath fill='url(%23i1)' d='M32 50C23 43 9 34 9 24c0-12 13-16 23-5 10-11 23-7 23 5 0 10-14 19-23 26Z'/%3E%3Cpath fill='%23ff67ae' opacity='.55' d='M52 32 32 50l12-15 11-9Z'/%3E%3Cpath fill='%23d20050' d='M32 19q4-6 10-7Q36 14 32 14Z'/%3E%3Cpath fill='url(%23i2)' d='M8 26C6 12 23 5 32 19c-6 6-15 10-24 7Zm29-8c8-11 22-3 19 9-3-6-10-10-19-9Z'/%3E%3Cpath fill='%23fff' d='M10 22c1-8 9-11 13-8-6 1-8 5-10 8q-2 3-3 0Zm34-8q6-2 9 6-5-5-9-6Z'/%3E%3Cpath fill='%23ffd7ed' d='M3 24q1 11 17 25L7 33Z'/%3E%3C/svg%3E") }
+.emblem[data-emblem="fireworks"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='i0' cx='.5' cy='.52' r='.52'%3E%3Cstop stop-color='%235423e6'/%3E%3Cstop offset='.58' stop-color='%239933ff'/%3E%3Cstop offset='.86' stop-color='%23f365fb'/%3E%3Cstop offset='1' stop-color='%23ffe4ff'/%3E%3C/radialGradient%3E%3ClinearGradient id='i1' x2='.28' y2='1'%3E%3Cstop stop-color='%23fff'/%3E%3Cstop offset='.48' stop-color='%23ff9bfd'/%3E%3Cstop offset='.68' stop-color='%23ff32ad'/%3E%3Cstop offset='1' stop-color='%239018ff'/%3E%3C/linearGradient%3E%3Cg id='i2'%3E%3Cpath fill='url(%23i1)' d='M0-12C2-3 3-2 11 0 3 2 2 3 0 12-2 3-3 2-11 0-3-2-2-3 0-12Z'/%3E%3Cpath fill='%23fff' d='M0-10 1.4-1.6 8 0 1.5 1.5 0 7-1.5 1.5-9 0-1.4-1.6Z'/%3E%3C/g%3E%3C/defs%3E%3Cpath fill='url(%23i0)' d='M31 28Q21 3 29 3q5 0 2 25Zm4 1Q39 5 47 7q9 5-12 22ZM24 35Q3 25 2 32q0 6 22 3Zm15-2q18-17 22-9 3 6-22 9Zm-5 6q21 13 14 18-6 4-14-18Zm-5 1Q19 63 13 57q-6-5 16-17Z'/%3E%3Cpath fill='%23ff53d8' d='M32 46q6 15 0 15-5 0 0-15ZM23 39Q2 40 5 46q3 5 18-7Z'/%3E%3Cuse href='%23i2' transform='translate(32 34) scale(1.5)'/%3E%3Cuse href='%23i2' transform='translate(14 16) rotate(-8) scale(.93)'/%3E%3Cuse href='%23i2' transform='translate(53 42) rotate(9) scale(.85)'/%3E%3Cuse href='%23i2' transform='translate(56 12) scale(.5)'/%3E%3Cpath fill='%23fff' opacity='.8' d='m29 6-1 7-1-7zM46 9l-7 9 4-8zm12 15-10 5 7-5zm-44 30 8-7-6 8zm34 0-7-7 5 8z'/%3E%3C/svg%3E") }
+.emblem[data-emblem="crown"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='i0' x2='.16' y2='1'%3E%3Cstop stop-color='%23fffcdc'/%3E%3Cstop offset='.38' stop-color='%23ffdb4f'/%3E%3Cstop offset='.65' stop-color='%23ff980d'/%3E%3Cstop offset='.87' stop-color='%23ffd73b'/%3E%3Cstop offset='1' stop-color='%23c54a00'/%3E%3C/linearGradient%3E%3ClinearGradient id='i1' x2='1' y2='.3'%3E%3Cstop stop-color='%23b33700'/%3E%3Cstop offset='.25' stop-color='%23ff9d05'/%3E%3Cstop offset='.49' stop-color='%23fffac6'/%3E%3Cstop offset='.7' stop-color='%23ffcd1b'/%3E%3Cstop offset='1' stop-color='%23de6000'/%3E%3C/linearGradient%3E%3ClinearGradient id='i2' x2='.45' y2='1'%3E%3Cstop stop-color='%23ffddfb'/%3E%3Cstop offset='.42' stop-color='%23ff328a'/%3E%3Cstop offset='1' stop-color='%2399003c'/%3E%3C/linearGradient%3E%3Cg id='i3'%3E%3Cpath fill='%23fff599' d='M0-11 9 0 0 11-9 0Z'/%3E%3Cpath fill='url(%23i2)' d='M0-9 7 0 0 9-7 0Z'/%3E%3Cpath fill='%23ff9ec5' d='M0 9v-9h7Z'/%3E%3Cpath fill='%23b20049' d='M0 9v-9h-7Z'/%3E%3Cpath fill='%23fff' d='M0-9v4L-5 0Z'/%3E%3C/g%3E%3C/defs%3E%3Cpath fill='url(%23i0)' d='M3 16 20 27 32 5l12 22 17-11-7 35q-22 8-44 0Z'/%3E%3Cpath fill='%23fc7500' d='m3 16 15 26-9 4zM61 16 46 42l9 4zM20 27l-2 15L32 5Z'/%3E%3Cpath fill='%23ffed6c' d='m3 16 17 11-2 15zM32 5 18 42l14-4zM61 16 46 42l-2-15z'/%3E%3Cpath fill='%23fffbc9' d='M3 16 19 29 32 5 20 31Zm41 11 17-11-16 14Z'/%3E%3Cpath fill='%23b44200' d='M8 41q24 7 48 0l-2 11q-22 8-44 0Z'/%3E%3Cpath fill='url(%23i1)' d='M9 43q23 7 46 0l-1 7q-22 8-44 0Z'/%3E%3Cpath fill='%23fff392' d='M8 41q24 6 48 0l-.5 3q-23.5 7-47 0Z'/%3E%3Cuse href='%23i3' transform='translate(32 31)'/%3E%3Cuse href='%23i3' transform='translate(15 34) rotate(-17) scale(.49)'/%3E%3Cuse href='%23i3' transform='translate(49 34) rotate(17) scale(.49)'/%3E%3C/svg%3E") }
 .motif, .show {
     position:absolute; inset:0; pointer-events:none; z-index:3; overflow:hidden;
 }
@@ -54,28 +59,29 @@
 .options { display:grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap:8px }
 .options button {
     display:flex; position:relative; flex-direction:column; gap:3px; align-items:center; justify-content:center;
-    padding:24px 1px 20px; border-radius:12px; color:#f6f7fb;
-    background:radial-gradient(ellipse at 50% 12%,color-mix(in srgb,var(--tint) 18%,transparent),transparent 82%),#202029;
+    padding:24px 1px 20px; border-radius:4px; border:1px solid #ffffff42; box-shadow:2px 3px #07070b; color:#f6f7fb;
+    background:radial-gradient(#0005 1px,transparent 1.4px) top left/5px 5px,radial-gradient(ellipse at 50% 12%,color-mix(in srgb,var(--tint) 18%,transparent),transparent 82%),#202029;
     transition:background-color .25s, transform .2s, box-shadow .22s;
 }
 .options button:disabled { opacity:.5 }
 .options button > .emblem { width:clamp(45px,4.7vw,72px); height:clamp(45px,4.7vw,72px); margin-bottom:10px; filter: drop-shadow(0 3px 6px #0005); transition:transform .35s cubic-bezier(.15,.83,.4,1.35) }
 .options button[aria-pressed=true], .options button[data-inspect=true] {
-    box-shadow:inset 0 0 0 1.5px var(--tint); background-color:color-mix(in srgb,var(--tint) 16%,#141419)
+    border-color:var(--tint); box-shadow:inset 0 0 0 1px var(--tint),2px 3px #09090d,3px 4px var(--tint); background-color:color-mix(in srgb,var(--tint) 16%,#141419)
 }
 .options button:is(:hover,[aria-pressed=true]) > .emblem { transform:translateY(-2px) scale(1.15) rotate(5deg) }
 .options button:active { transform:scale(.94) }
-.options strong { font-size:17px; font-weight:680; line-height:1.25 }
+.options strong { font-size:17px; font-weight:820; font-style:italic; line-height:1.25 }
 .options small { display:flex; align-items:center; gap:3px; color:var(--tint); font-size:15px; line-height:1.4 }
 .options button[data-locked=true] small { color:#bfc0cb }
 .upgrade { display:flex; align-items:center; justify-content:space-between; gap:6px; min-height:50px; margin-top:15px; font-size:16px; color:#c8c9d6 }
 .upgrade b { font-weight:620; color:#fff }
-.upgrade button { background:#ff2e6324; border-radius:22px; padding:0 16px; color:#ff88a8; min-height:40px; font-size:16px; margin-left:auto }
-.upgrade button:hover, .heading button:hover { color:white }
+.upgrade button { background:#ff5382; border-radius:3px; border:1px solid #08080b; box-shadow:2px 3px #08080c; font-weight:780; font-style:italic; padding:0 16px; color:#08080b; min-height:44px; font-size:16px; margin-left:auto }
+.upgrade button:hover { background:white }
+.heading button:hover { color:white }
 
 @media (max-width:1140px) {
     .options { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
-    .options button { min-height:134px; padding:14px 4px; border-radius:15px }
+    .options button { min-height:134px; padding:14px 4px; border-radius:4px }
     .options button > .emblem { width:50px; height:50px; margin-bottom:2px }
     .upgrade { margin:16px 0 6px; gap:10px; flex-wrap:wrap }
     .upgrade button { min-height:46px; padding:0 16px }
@@ -83,5 +89,16 @@
 @media(max-width:500px) {
     .upgrade { justify-content:center }
     .upgrade button { width:100%; justify-content:center; margin:0 }
+}
+@media(max-width:760px) {
+    .options button { min-height:104px; padding:9px 3px; gap:2px }
+    .options button > .emblem { width:42px; height:42px; margin-bottom:0 }
+    .upgrade { margin:12px 0 4px; gap:6px; justify-content:space-between }
+    .upgrade button { width:auto; padding-inline:10px; white-space:nowrap; margin-left:auto }
+    .heading button { min-height:44px }
+}
+@media(max-width:380px) {
+    .upgrade { justify-content:center }
+    .upgrade button { width:100% }
 }
 @media (prefers-reduced-motion: reduce) { .options button, .options button > .emblem { transition:none; transform:none !important } }

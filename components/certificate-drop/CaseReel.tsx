@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { Package } from "lucide-react";
 import { MiniCert } from "./HoloCard";
+import ReelArt from "./ReelArt";
 import { formatRub, GiftConfig, track } from "./model";
 import s from "./reel.module.css";
 
@@ -16,7 +17,7 @@ const ZONES = [
     ["solo", "Solo"],
     ["bootcamp", "Bootcamp"],
     ["bar", "Бар"],
-    ["night", "Ночная игра"],
+    ["vip", "VIP Bootcamp"],
 ] as const;
 
 const START = 9;
@@ -39,26 +40,28 @@ type Props = {
     cfg: GiftConfig;
     trigger?: number;
     onStart?: () => void;
+    onWin?: () => void;
     onDone: () => void;
     place: string;
     showButton?: boolean;
     autoStart?: boolean;
 };
 
-export default function CaseReel({ cfg, trigger = 0, onStart, onDone, place, showButton = true, autoStart = false }: Props) {
+export default function CaseReel({ cfg, trigger = 0, onStart, onWin, onDone, place, showButton = true, autoStart = false }: Props) {
     const reduce = useReducedMotion();
+    const art = "reel-" + useId().replace(/:/g, "");
     const strip = useRef<HTMLDivElement>(null);
     const [phase, setPhase] = useState<"idle" | "spinning" | "won">(autoStart ? "spinning" : "idle");
     const [run, setRun] = useState(autoStart ? 1 : 0);
     const started = useRef(0);
     const completed = useRef(0);
     const previous = useRef({ autoStart, trigger });
-    const callbacks = useRef({ onStart, onDone, place });
+    const callbacks = useRef({ onStart, onWin, onDone, place });
 
     // A rerender of the dialog should neither rewind the reel nor use a stale callback.
     useEffect(() => {
-        callbacks.current = { onStart, onDone, place };
-    }, [onStart, onDone, place]);
+        callbacks.current = { onStart, onWin, onDone, place };
+    }, [onStart, onWin, onDone, place]);
 
     const replay = useCallback(() => {
         setRun((n) => n + 1);
@@ -85,7 +88,7 @@ export default function CaseReel({ cfg, trigger = 0, onStart, onDone, place, sho
         }
 
         const roll = el.animate(ROLL, { duration: 3660, fill: "forwards" });
-        roll.onfinish = () => setPhase("won");
+        roll.onfinish = () => { callbacks.current.onWin?.(); setPhase("won"); };
         return () => {
             roll.onfinish = null;
             roll.cancel();
@@ -105,6 +108,7 @@ export default function CaseReel({ cfg, trigger = 0, onStart, onDone, place, sho
     return (
         <div className={s.root} data-reel-state={phase}>
             <div className={s.window} aria-hidden>
+                <ReelArt prefix={art} />
                 <div ref={strip} className={s.strip} style={{ transform: position(phase === "won" ? GIFT : START) }}>
                     {STRIP.map(([id, title], index) => (
                         <div key={index} className={s.slot}>
@@ -114,8 +118,9 @@ export default function CaseReel({ cfg, trigger = 0, onStart, onDone, place, sho
                                 </div>
                             ) : (
                                 <div className={s.zone}>
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={`/certificate-drop/zones/${id}.webp`} alt="" decoding="async" />
+                                    <svg viewBox="0 0 200 264" preserveAspectRatio="none">
+                                        <use href={`#${art}-${id}`} />
+                                    </svg>
                                     <span>{title}</span>
                                 </div>
                             )}

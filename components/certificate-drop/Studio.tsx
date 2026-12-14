@@ -2,13 +2,13 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Link2, Pencil, ArrowRight, Rotate3D, PartyPopper, Sparkles, Check, ChevronLeft, ImagePlus, Loader2, Shuffle, CreditCard, UserRound, Images, MessageSquareText } from "lucide-react";
+import { Link2, Pencil, ArrowRight, Rotate3D, Play, PartyPopper, Sparkles, Check, ChevronLeft, ImagePlus, Loader2, Shuffle, CreditCard, UserRound, Images, MessageSquareText } from "lucide-react";
 import s from "./drop.module.css";
 import HoloCard, { MiniCert } from "./HoloCard";
 import css from "./gift.module.css";
 import { Celebration } from "./GiftEffects";
 import EffectPicker from "./EffectPicker";
-import { HOLIDAYS, greeting } from "./Sections";
+import { HOLIDAYS, greeting, type GiftIdea } from "./Sections";
 import { WISH_GROUPS } from "./wishes";
 import { pickWish } from "./wish-picker";
 import {
@@ -127,7 +127,7 @@ function suggestedMood(cfg: GiftConfig) {
     return cfg.occasionText === "У нас свидание!" ? "together" : "all";
 }
 
-function NominalPanel({ cfg, update, rates }: {cfg: GiftConfig; update: Update; rates: Rates}) {
+function NominalPanel({ cfg, update, rates, idea }: {cfg: GiftConfig; update: Update; rates: Rates; idea?: GiftIdea}) {
     const [amount, setAmount] = useState(String(cfg.nominal));
     useEffect(() => setAmount(String(cfg.nominal)), [cfg.nominal]);
     const invalid = !Number.isInteger(Number(amount)) || Number(amount) < NOMINAL_MIN || Number(amount) > NOMINAL_MAX;
@@ -136,8 +136,8 @@ function NominalPanel({ cfg, update, rates }: {cfg: GiftConfig; update: Update; 
         update({ nominal });
     };
     const date = ["romantic","together"].includes(suggestedMood(cfg));
-    const rate = date ? rates.ps5 : rates.solo;
-    const hours = Math.floor(cfg.nominal / rate);
+    const rate = idea?.rate ?? (date ? rates.ps5 : rates.solo);
+    const hours = Math.min(Math.floor(cfg.nominal / rate), idea?.amount === cfg.nominal ? idea.hours : Infinity);
     const rest = cfg.nominal - hours * rate;
     const fill = (cfg.nominal - NOMINAL_MIN) / (NOMINAL_MAX - NOMINAL_MIN) * 100;
     return (
@@ -162,7 +162,7 @@ function NominalPanel({ cfg, update, rates }: {cfg: GiftConfig; update: Update; 
                 {invalid ? "Введите целое число от 1 000 до 20 000 ₽" : "Любая сумма от 1 000 до 20 000 ₽ без копеек"}
             </p>
             {!invalid && hours > 0 && <div className={css.example} aria-live="polite">
-                <p>До <b>{hours} ч</b> {date ? "вдвоём на PS5" : "в отдельной комнате Solo"}.{rest >= 150 && <> Ещё {formatRub(rest)} останется на бар.</>} Можно разделить на несколько визитов.</p>
+                <p>{idea ? "Например, " : "До "}<b>{hours} ч</b> {idea?.label ?? (date ? "вдвоём на PS5" : "в отдельной комнате Solo")}.{(rest >= 150 || (idea && rest > 0)) && <> Ещё {formatRub(rest)} останется на бар.</>} Можно разделить на несколько визитов.</p>
                 <a href="/prices" target="_blank" rel="noreferrer">Тарифы выходного дня ↗</a>
             </div>}
         </div>
@@ -419,6 +419,7 @@ const nextLabel = ["Выбрать повод","Выбрать сумму","Вы
 const secondaryBtn = "inline-flex items-center justify-center rounded-full bg-white/[0.065] text-[#e5e6f1] hover:bg-white/10";
 
 type StudioProps = {
+    idea?: GiftIdea;
     cfg: GiftConfig;
     update: Update;
     rates: Rates;
@@ -430,10 +431,11 @@ type StudioProps = {
     editing: boolean;
     setEditing: (value: boolean) => void;
     onPreview: () => void;
+    onOpening: () => void;
     onBuy: (place: string) => void;
 };
 
-export default function Studio({cfg, update, rates, step, setStep, completed, setCompleted, editing, setEditing, paused, onPreview, onBuy}: StudioProps) {
+export default function Studio({idea, cfg, update, rates, step, setStep, completed, setCompleted, editing, setEditing, paused, onPreview, onOpening, onBuy}: StudioProps) {
     const effect = cardEffect(cfg.effect, cfg.nominal);
     const [wishGroup, setWishGroup] = useState<string>();
     const wishHistory = useRef(new Set<string>());
@@ -509,9 +511,14 @@ export default function Studio({cfg, update, rates, step, setStep, completed, se
                         <HoloCard cfg={cfg} idle={!paused} tilt={!paused} />
                         {step === 3 && !paused && <Celebration key={cfg.effect} cfg={cfg} />}
                     </div>
-                    <button type="button" className={css.simpleLink} onClick={() => { if (valid()) onPreview(); }}>
-                        <Rotate3D aria-hidden /> Посмотреть сертификат
-                    </button>
+                    <div className={css.previews}>
+                        <button type="button" className={css.simpleLink} onClick={() => { if (valid()) onPreview(); }}>
+                            <Rotate3D aria-hidden /> Посмотреть сертификат
+                        </button>
+                        <button type="button" className={css.opening} onClick={() => { if (valid()) onOpening(); }}>
+                            <Play size={18} aria-hidden /> Как получатель откроет подарок
+                        </button>
+                    </div>
                 </div>
                 <div className={css.editor} ref={box} data-step={ids[step]}>
                     <div className={css.meter} aria-hidden><span style={{transform: "scaleX(" + Math.min(1, (step + 1) / steps.length) + ")"}} /></div>
@@ -532,10 +539,10 @@ export default function Studio({cfg, update, rates, step, setStep, completed, se
                             onClick={() => advance(true)}>Пропустить пока <ArrowRight size={17}/></button>}
                         {step === 0 && <SkinPanel cfg={cfg} update={update} uploading={uploading} setUploading={setUploading} />}
                         {step === 1 && <OccasionPanel cfg={cfg} update={update} />}
-                        {step === 2 && <NominalPanel cfg={cfg} update={update} rates={rates} />}
+                        {step === 2 && <NominalPanel idea={idea} cfg={cfg} update={update} rates={rates} />}
                         {step === 3 && <EffectPicker cfg={cfg} update={update} />}
                         {step === 4 && <WhoPanel cfg={cfg} update={update} idp="cd" />}
-                        {step === 5 && <WishPanel cfg={cfg} update={update} idp="cd" seen={wishHistory.current} group={wishGroup ?? suggestedMood(cfg)} onGroup={setWishGroup} />}
+                        {step === 5 && <WishPanel cfg={cfg} update={update} idp="cd" seen={wishHistory.current} group={wishGroup ?? idea?.mood ?? suggestedMood(cfg)} onGroup={setWishGroup} />}
                         {review && <div className={css.review}>
                             {steps.map((label, i) => <button key={ids[i]} type="button" onClick={() => go(i, false, true)}>
                                 <span>{label}</span>

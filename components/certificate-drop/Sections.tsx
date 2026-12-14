@@ -1,79 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { useReducedMotion } from "framer-motion";
 import css from "./gift.module.css";
-import { PLACES } from "./places";
-import { FAQ, formatRub, GiftConfig, MAPS_URL, PHONE, PHONE_HUMAN, Rates, telegramHelpUrl, track } from "./model";
-
-const steps = [
-    ["Соберите подарок", "Выберите повод и сумму от 1 000 до 20 000 ₽. Добавьте фото и пожелание."],
-    ["Получите ссылку", "Оплатите картой или через СБП. Ссылка и промокод появятся на экране и придут на вашу почту."],
-    ["Вручите сюрприз", "Отправьте подарок по почте или ссылкой. Получатель откроет кейс и увидит код. Активировать его можно после подтверждения клуба."],
-];
-
-export function Steps() {
-    return <section id="how" className={css.paper}>
-        <div className={css.wrap}>
-            <div className={css.rowHeading}>
-                <h2>Как подарить сертификат</h2>
-                <a className={css.simpleLink} href="#studio">К конструктору <ArrowDownRight /></a>
-            </div>
-            <ol className={css.steps}>
-                {steps.map(([title, text], i) => <li key={title}>
-                    <motion.span initial={false} whileInView={{ scale: [0.85, 1.08, 1] }} transition={{ duration: 0.55, delay: i * 0.1 }} viewport={{ once: true }}>0{i+1}</motion.span>
-                    <div><h3>{title}</h3><p>{text}</p></div>
-                </li>)}
-            </ol>
-        </div>
-    </section>;
-}
-
-export function Places() {
-    const rail = useRef<HTMLDivElement>(null);
-    const [active, setActive] = useState(0);
-    const reduce = useReducedMotion();
-    const jump = (index: number) => {
-        const container = rail.current;
-        if (!container) return;
-        const el = container.children[index] as HTMLElement;
-        container.scrollTo({ left: el.offsetLeft - (container.children[0] as HTMLElement).offsetLeft, behavior: reduce ? "instant" : "smooth" });
-        track("cert_drop_zone", { zone: PLACES[index].id });
-    };
-    return <section className={css.paper} id="places">
-        <div className={css.wrap}>
-            <div className={css.rowHeading}>
-                <h2>Весь клуб на одной карте</h2>
-                <div className={css.controls}>
-                    <span>0{active + 1} / 08</span>
-                    <button type="button" onClick={() => jump((active + 7) % 8)} aria-label="Предыдущая зона"><ChevronLeft /></button>
-                    <button type="button" onClick={() => jump((active + 1) % 8)} aria-label="Следующая зона"><ChevronRight /></button>
-                </div>
-            </div>
-            <p className={css.lead}>Баланс можно тратить частями в течение года.</p>
-            <div className={css.placeMenu} aria-label="Перейти к зоне" role="group">
-                {PLACES.map((place, i) => <button key={place.id} type="button" aria-pressed={i === active} onClick={() => jump(i)}>{place.title}</button>)}
-            </div>
-            <div className={css.rail} ref={rail} onScroll={e => {
-                const el = e.currentTarget;
-                const distance = (el.children[1] as HTMLElement).offsetLeft - (el.children[0] as HTMLElement).offsetLeft;
-                setActive(Math.min(PLACES.length - 1, Math.max(0, Math.round(el.scrollLeft / distance))));
-            }}>
-                {PLACES.map((place, i) => <article key={place.id} data-current={i === active}>
-                    <div className={css.photo}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={place.image} alt={place.alt} decoding="async" loading="lazy" />
-                        <span className={css.tag}>{place.fact}</span>
-                    </div>
-                    <h3>{place.title}</h3>
-                    <p>{place.text}</p>
-                    <a className={css.simpleLink} href={place.href}>{place.link} <ArrowUpRight /></a>
-                </article>)}
-            </div>
-        </div>
-    </section>;
-}
+import s from "./ideas.module.css";
+import { FAQ, formatRub, GiftConfig, MAPS_URL, PHONE, PHONE_HUMAN, Rates, telegramHelpUrl } from "./model";
 
 export const HOLIDAYS = [
     ["День рождения", "С днём рождения!"],
@@ -93,41 +25,99 @@ export const greeting = (i: number): Partial<GiftConfig> => {
     return { occasion: occasionText ? "custom" : "just", occasionText };
 };
 
-type Choice = (patch: Partial<GiftConfig>, place: string) => void;
+export type GiftIdea = {
+    id: string;
+    title: string;
+    text: string;
+    amount: number;
+    rate: number;
+    hours: number;
+    label: string;
+    img: string;
+    mood?: string;
+};
+type Choice = (patch: Partial<GiftConfig>, place: string, idea?: GiftIdea) => void;
+
+function Slider({ name, title, children }: { name: "ideas" | "holidays"; title: string; children: React.ReactNode }) {
+    const rail = useRef<HTMLDivElement>(null);
+    const reduce = useReducedMotion();
+    const [ends, setEnds] = useState({start:true, end:false});
+    useEffect(() => {
+        const node = rail.current!;
+        const sync = () => {
+            const start = node.scrollLeft < 2;
+            const end = node.scrollLeft + node.clientWidth >= node.scrollWidth - 2;
+            setEnds(prev => prev.start === start && prev.end === end ? prev : {start, end});
+        };
+        const resize = new ResizeObserver(sync);
+        resize.observe(node);
+        for (const card of Array.from(node.children)) resize.observe(card);
+        node.addEventListener("scroll", sync, {passive:true});
+        sync();
+        return () => { resize.disconnect(); node.removeEventListener("scroll", sync); };
+    }, []);
+    const shift = (dir: number) => {
+        const node = rail.current!;
+        const positions = Array.from(node.children, el => (el as HTMLElement).offsetLeft);
+        const point = dir > 0 ? positions.find(p => p > node.scrollLeft + 3) : positions.reverse().find(p => p < node.scrollLeft - 3);
+        node.scrollTo({left: point ?? (dir > 0 ? node.scrollWidth : 0), behavior: reduce || node.closest("[data-paused]") ? "instant" : "smooth"});
+    };
+    return <div className={s.slider} role="group" aria-label={title} aria-roledescription="Карусель">
+        <div className={s.head}>
+            {name === "ideas" ? <h2>{title}</h2> : <h3>{title}</h3>}
+            {!(ends.start && ends.end) && <div className={s.arrows}>
+                <button type="button" onClick={() => shift(-1)} disabled={ends.start} aria-label={name === "ideas" ? "Предыдущая идея" : "Предыдущий повод"}><ChevronLeft /></button>
+                <button type="button" onClick={() => shift(1)} disabled={ends.end} aria-label={name === "ideas" ? "Следующая идея" : "Следующий повод"}><ChevronRight /></button>
+            </div>}
+        </div>
+        <div ref={rail} data-slider={name} className={s.rail} onKeyDown={e => {
+            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+            const from = (e.target as HTMLElement).closest<HTMLElement>("[data-slider] > *");
+            if (!from) return;
+            const next = e.key === "ArrowRight" ? from.nextElementSibling : from.previousElementSibling;
+            if (!(next instanceof HTMLElement)) return;
+            e.preventDefault();
+            (next.matches("button") ? next : next.querySelector("button"))?.focus({preventScroll:true});
+            next.scrollIntoView({block:"nearest", inline:"nearest", behavior:"instant"});
+        }}>{children}</div>
+    </div>;
+}
 
 export function Ideas({ rates, choose }: { rates: Rates; choose: Choice }) {
-    const ideas = [
-        { title: "Парню-геймеру", text: "Подарите ему вечер в отдельной комнате Solo. Игру и удобный день для визита он выберет сам.", amount: 2000, rate: rates.solo, hours: 5, label: "Solo", img: "keyboard" },
-        { title: "Другу, который любит гонки", text: "Необычный подарок на Новый год или 23 февраля. У друга будет время освоить трассу, а потом побить свой рекорд.", amount: 2000, rate: rates.sim, hours: 2, label: "За рулём", img: "wheel" },
-        { title: "На свидание вдвоём", text: "На 14 февраля или годовщину договоритесь о матче на PS5. Проигравший выбирает игру на следующий вечер.", amount: 1500, rate: rates.ps5, hours: 3, label: "PS5", img: "gamepad" },
-        { title: "Коллеге или одногруппнику", text: "На выпускной или для Тайного Санты подарите пару матчей в общем зале. На остаток можно взять напиток и перекус.", amount: 1000, rate: rates.hall, hours: 3, label: "Общий зал", img: "bar" },
+    const ideas: GiftIdea[] = [
+        { id:"son", mood:"son", title:"Сыну на день рождения", text:"Подарите сыну матч на PS5 и сыграйте вместе. Пусть сам выберет команды и научит вас забивать с пенальти.", amount:2000, rate:rates.ps5, hours:3, label:"на PS5", img:"gamepad" },
+        { id:"keyboard", title:"Парню-геймеру", text:"Подарите несколько вечеров в Solo за любимой игрой. А на обложку поставьте любимое фото, где вы смеётесь вдвоём.", amount:3000, rate:rates.solo, hours:8, label:"в Solo", img:"keyboard" },
+        { id:"brother", mood:"brother", title:"Младшему брату", text:"Сыграйте в гонщиков. Засеките время его первого круга на автосимуляторе и попробуйте побить рекорд к концу заезда.", amount:2000, rate:rates.sim, hours:2, label:"за рулём", img:"wheel" },
+        { id:"gamepad", title:"На свидание вдвоём", text:"На 14 февраля или годовщину договоритесь о реванше на PS5. Проигравший выбирает игру на следующий вечер.", amount:1500, rate:rates.ps5, hours:3, label:"на PS5", img:"gamepad" },
+        { id:"wheel", title:"Другу, который любит гонки", text:"На Новый год или 23 февраля подарите ему несколько заездов. Сегодня можно учиться дрифту, в выходные — ставить рекорды.", amount:3000, rate:rates.sim, hours:3, label:"за рулём", img:"wheel" },
+        { id:"bar", title:"Коллеге или одногруппнику", text:"Для выпускного или Тайного Санты подойдёт несколько матчей в общем зале с перерывом на перекус.", amount:1000, rate:rates.hall, hours:3, label:"в общем зале", img:"bar" },
     ];
-    return <section id="ideas" className={css.ideas}>
+    return <section id="ideas" className={s.ideas} aria-label="Идеи подарков">
         <div className={css.wrap}>
-            <div className={css.rowHeading}>
-                <h2>Что подарить геймеру?</h2>
-                <a href="/blog/chto-podarit-parnyu-geymeru" className={css.simpleLink}>Гид по выбору подарка <ArrowUpRight /></a>
-            </div>
-            <p className={css.lead}>Примеры по вечерним тарифам выходного дня.</p>
-            <div className={css.budgets}>
+            <Slider name="ideas" title="Кому дарим?">
                 {ideas.map(card => {
                     const hours = Math.min(card.hours, Math.floor(card.amount / card.rate));
                     const rest = card.amount - card.rate * hours;
-                    return <article key={card.img}>
-                        <div className={css.miniScene}>
+                    return <article key={card.id} className={s.idea}>
+                        <div className={s.image}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={`/certificate-drop/${card.img}-small.webp`} alt="" loading="lazy" decoding="async" />
                         </div>
-                        <h3>{card.title}</h3><p>{card.text}</p>
-                        <div className={css.calculation}>{card.label} · {hours} ч × {formatRub(card.rate)}<br/>На бар останется {formatRub(rest)}</div>
-                        <button className={css.action} type="button" onClick={() => choose({nominal: card.amount}, card.img)}>Выбрать {formatRub(card.amount)} <ArrowUpRight /></button>
+                        <h3>{card.title}</h3>
+                        <p>{card.text}</p>
+                        <div className={s.balance}>{hours} ч {card.label}{rest > 0 && <> + {formatRub(rest)} на бар</>}</div>
+                        <button className={css.action} type="button" onClick={() => choose({nominal: card.amount}, card.id, card)}>Выбрать {formatRub(card.amount)} <ArrowRight /></button>
                     </article>;
                 })}
+            </Slider>
+            <p className={s.rate}>Примеры по <a href="/prices">вечерним тарифам выходного дня</a>. Сумму можно изменить.</p>
+            <div className={s.guides}>
+                <a href="/blog/chto-podarit-synu-ili-mladshemu-bratu">Что подарить сыну или младшему брату <ArrowUpRight /></a>
+                <a href="/blog/chto-podarit-parnyu-geymeru">Как выбрать подарок парню-геймеру <ArrowUpRight /></a>
             </div>
-            <div className={css.holidays}>
-                <div><h3>Поздравление к празднику</h3></div>
-                <div>{HOLIDAYS.map(([name], i) => <button key={name} onClick={() => choose(greeting(i), "holiday_" + i)} type="button">{name}<ArrowUpRight /></button>)}</div>
-            </div>
+            <Slider name="holidays" title="Выберите повод">
+                {HOLIDAYS.map(([name], i) => <button key={name} onClick={() => choose(greeting(i), "holiday_" + i)} type="button">{name}<ArrowUpRight /></button>)}
+            </Slider>
         </div>
     </section>;
 }

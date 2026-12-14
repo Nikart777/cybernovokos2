@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Check, CreditCard, ExternalLink, Loader2, Mail, RotateCcw, Send } from "lucide-react";
 import s from "./drop.module.css";
+import action from "./action.module.css";
 import HoloCard from "./HoloCard";
 import { CodeBox } from "./GiftReveal";
 import ActivationGuide from "./ActivationGuide";
@@ -17,9 +18,6 @@ const POLL_MS = 2500;
 const POLL_WINDOW_MS = 3 * 60_000;
 const heading = `${s.display} mt-4 text-balance text-[clamp(1.55rem,7.1vw,2.4rem)] font-black uppercase italic leading-[1.05] md:text-[clamp(1.85rem,3.8vw,3rem)] text-white`;
 const summary = "mt-4 text-pretty text-[17px] leading-snug tracking-[-0.02em] text-[#d3d3de]";
-const action = "inline-flex min-h-14 items-center justify-center gap-2 rounded-full px-5 py-3 text-[16px] font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
-const secondary = `${action} bg-white/[0.08] hover:bg-white/[0.14] hover:text-[#00F0FF]`;
-const plainLink = "inline-flex min-h-11 items-center gap-2 text-[15px] font-medium text-[#00F0FF] underline underline-offset-4 hover:text-white";
 
 export default function OrderView({ initial, mock }: { initial: PublicOrder; mock: boolean }) {
     const reduce = useReducedMotion();
@@ -127,7 +125,7 @@ export default function OrderView({ initial, mock }: { initial: PublicOrder; moc
                     </motion.div>
 
                     <div className="relative order-1 mx-auto w-full max-w-[600px] md:order-2">
-                        <p aria-live="polite" className="inline-flex items-center gap-2 font-inter text-[13px] font-semibold uppercase tracking-[0.07em] text-[#00F0FF]">
+                        <p aria-live="polite" className={s.statusTag}>
                             {paid ? <><Check size={16} aria-hidden /> Оплата прошла</> : "CyberX Новокосино"}
                         </p>
                         {paid ? (
@@ -136,9 +134,9 @@ export default function OrderView({ initial, mock }: { initial: PublicOrder; moc
                                 {order.amount !== order.cfg.nominal && (
                                     <p className={summary}>Это проверка оплаты. Тестовый код не действует в клубе.</p>
                                 )}
-                                <h2 className="mt-7 text-balance text-[clamp(1.4rem,2.1vw,1.8rem)] font-bold leading-tight tracking-[-0.035em]">Отправьте ссылку на подарок</h2>
+                                <h2 className="mt-7 text-balance text-[clamp(1.4rem,2.1vw,1.8rem)] font-extrabold italic leading-tight tracking-[-0.035em]">Отправьте ссылку на подарок</h2>
                                 <p className="mt-2 text-pretty leading-snug tracking-[-0.02em] text-[#d3d3de]">
-                                    Получатель откроет кейс и увидит ваше поздравление, сумму и промокод. Отправьте ссылку лично или письмом от CyberX.
+                                    По ссылке получатель откроет кейс и увидит ваше поздравление, сумму и промокод. Поделитесь ссылкой только с ним.
                                 </p>
                                 <div className={mailStyles.share} data-email={order.recipientEmailState !== "unavailable" || undefined}>
                                     <CopyLink
@@ -146,28 +144,27 @@ export default function OrderView({ initial, mock }: { initial: PublicOrder; moc
                                         icon="copy"
                                         label="Скопировать ссылку"
                                         goal="cert_drop_copy_link"
-                                        className="!h-14 !rounded-xl !border-transparent !bg-[#FF2E63] !text-[16px] !font-bold !text-[#07070a] hover:!bg-[#ff5981] [&_svg]:!text-[#07070a]"
                                     />
                                     <a
                                         href={tgShare}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         onClick={() => track("cert_drop_share_tg")}
-                                        className={secondary}
+                                        className={action.secondary}
                                     >
                                         <Send size={17} aria-hidden />
                                         Отправить в Telegram
                                     </a>
-                                    <RecipientEmail orderId={order.id} initial={order.recipientEmailState} buttonClass={secondary} />
+                                    <RecipientEmail orderId={order.id} initial={order.recipientEmailState} />
                                 </div>
-                                <a href={giftUrl} target="_blank" rel="noopener noreferrer" className={`${plainLink} mt-2`}>
-                                    Посмотреть, как откроется подарок
+                                <a href={giftUrl} target="_blank" rel="noopener noreferrer" className={action.movie}>
+                                    Как получатель откроет подарок
                                     <ExternalLink size={16} className="shrink-0" aria-hidden />
                                 </a>
                                 <CodeBox code={order.code!} />
                                 {order.bonus > 0 && (
                                     <p className="mt-3 text-[15px] font-semibold text-[#ff5981]">
-                                        +{order.bonus} бонусов при регистрации в приложении CyberX
+                                        +{order.bonus} бонусов в подарок
                                     </p>
                                 )}
                                 <p className="mt-4 flex items-start gap-2 text-sm leading-relaxed text-[#b5b5c3]">
@@ -185,11 +182,11 @@ export default function OrderView({ initial, mock }: { initial: PublicOrder; moc
                                     Макет сохранён. Если банк уже списал деньги, свяжитесь с клубом перед повторной оплатой.
                                 </p>
                                 <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                                    <a href={`${PAGE_PATH}?${configToQuery(order.cfg)}#studio`} className={`${s.buy} ${action}`}>
-                                        <RotateCcw size={17} aria-hidden />
+                                    <a href={`${PAGE_PATH}?${configToQuery(order.cfg)}#studio`} className={action.primary}>
                                         Вернуться к макету
+                                        <RotateCcw size={17} aria-hidden />
                                     </a>
-                                    <a href={telegramHelpUrl()} target="_blank" rel="noopener noreferrer" className={secondary}>
+                                    <a href={telegramHelpUrl()} target="_blank" rel="noopener noreferrer" className={action.secondary}>
                                         <Send size={17} aria-hidden />
                                         Написать в Telegram
                                     </a>
@@ -209,10 +206,10 @@ export default function OrderView({ initial, mock }: { initial: PublicOrder; moc
                                             type="button"
                                             onClick={mockPay}
                                             disabled={busy}
-                                            className={`${s.buy} ${action} mt-7 disabled:opacity-70`}
+                                            className={`${action.primary} mt-7`}
                                         >
-                                            {busy ? <Loader2 className="h-5 w-5 motion-safe:animate-spin" aria-hidden /> : <CreditCard size={19} aria-hidden />}
-                                            Оплатить {formatRub(order.amount)} (тест)
+                                            <span>Оплатить {formatRub(order.amount)} (тест)</span>
+                                            {busy ? <Loader2 className="motion-safe:animate-spin" aria-hidden /> : <CreditCard size={19} aria-hidden />}
                                         </button>
                                     </>
                                 ) : paused ? (
@@ -221,11 +218,11 @@ export default function OrderView({ initial, mock }: { initial: PublicOrder; moc
                                             Проверьте статус ещё раз. Если банк уже списал деньги, не платите повторно. Администратор поможет проверить заказ.
                                         </p>
                                         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                                            <button type="button" onClick={() => setPaused(false)} className={`${s.buy} ${action}`}>
-                                                <RotateCcw size={17} aria-hidden />
+                                            <button type="button" onClick={() => setPaused(false)} className={action.primary}>
                                                 Проверить оплату
+                                                <RotateCcw size={17} aria-hidden />
                                             </button>
-                                            <a href={telegramHelpUrl()} target="_blank" rel="noopener noreferrer" className={secondary}>
+                                            <a href={telegramHelpUrl()} target="_blank" rel="noopener noreferrer" className={action.secondary}>
                                                 <Send size={17} aria-hidden />
                                                 Написать в Telegram
                                             </a>
@@ -240,7 +237,7 @@ export default function OrderView({ initial, mock }: { initial: PublicOrder; moc
                                         {order.confirmationUrl && (
                                             <p className="mt-5 text-[#b5b5c3]">
                                                 Не успели оплатить?{" "}
-                                                <a href={order.confirmationUrl} className={plainLink}>Вернуться к оплате</a>
+                                                <a href={order.confirmationUrl} className={s.inlineLink}>Вернуться к оплате</a>
                                             </p>
                                         )}
                                     </>
@@ -248,7 +245,7 @@ export default function OrderView({ initial, mock }: { initial: PublicOrder; moc
                             </>
                         )}
                         {!paid && (paused || failed) && (
-                            <a className={`${plainLink} mt-3`} href={`tel:${PHONE}`}>{PHONE_HUMAN}</a>
+                            <a className={`${s.inlineLink} mt-3`} href={`tel:${PHONE}`}>{PHONE_HUMAN}</a>
                         )}
                     </div>
                 </div>

@@ -1,16 +1,15 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowRight, Loader2, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, Loader2, Play, ShieldCheck, X } from "lucide-react";
 import action from "./action.module.css";
-import { MiniCert } from "./HoloCard";
-import { cardEffect, BONUS_AMOUNT, CLUB_ADDRESS, CLUB_NAME, formatRub, GiftConfig, occasionLabel, skinName, telegramHelpUrl, track } from "./model";
+import HoloCard from "./HoloCard";
+import { BONUS_AMOUNT, formatRub, GiftConfig, occasionLine, telegramHelpUrl, track } from "./model";
 import { useBonusDeadline } from "./bonus";
 
-type Props = { cfg: GiftConfig; open: boolean; place: string; onClose: () => void };
+type Props = { cfg: GiftConfig; open: boolean; place: string; onOpening: () => void; onClose: () => void };
 
-export default function Checkout({ cfg, open, place, onClose }: Props) {
-    const effect = cardEffect(cfg.effect, cfg.nominal);
+export default function Checkout({ cfg, open, place, onOpening, onClose }: Props) {
     const [email, setEmail] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<{ text: string; offline?: boolean } | null>(null);
@@ -87,7 +86,7 @@ export default function Checkout({ cfg, open, place, onClose }: Props) {
         <dialog
             ref={dialogRef}
             aria-labelledby="cd-checkout-title"
-            aria-describedby="cd-checkout-club"
+            aria-describedby="cd-summary"
             onCancel={(event) => {
                 event.preventDefault();
                 close();
@@ -95,46 +94,35 @@ export default function Checkout({ cfg, open, place, onClose }: Props) {
             onClick={(event) => {
                 if (event.target === event.currentTarget) close();
             }}
-            className="fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%_-_24px)] max-w-[500px] overflow-y-auto overscroll-contain rounded-[26px] border border-white/15 bg-[#141419] p-0 text-left font-inter text-white backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+            className={action.checkout}
         >
-            <form onSubmit={submit} className="relative p-5 sm:p-7">
-                <button
-                    type="button"
-                    onClick={close}
-                    disabled={busy}
-                    aria-label="Закрыть"
-                    className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-xl text-[#d3d3de] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00F0FF] sm:right-4 sm:top-4"
-                >
-                    <X className="h-5 w-5" aria-hidden />
-                </button>
+            <form onSubmit={submit}>
+                <div className={action.titleBar}>
+                    <h2 ref={titleRef} id="cd-checkout-title" tabIndex={-1}>
+                        {trial ? "Тестовая оплата" : "Ваш подарок"}
+                    </h2>
+                    <button type="button" onClick={close} disabled={busy} aria-label="Закрыть" className={action.dismiss}>
+                        <X aria-hidden />
+                    </button>
+                </div>
+                {trial && <p className="mb-2">Проверка платежа за 1 ₽. Такой код не действует в клубе.</p>}
 
-                <h2
-                    ref={titleRef}
-                    id="cd-checkout-title"
-                    tabIndex={-1}
-                    className="pr-9 font-tactic text-[clamp(1.125rem,5.4vw,1.65rem)] font-black uppercase italic leading-[1.12] tracking-[-0.025em] outline-none"
-                >
-                    {trial ? "Тестовая оплата" : "Оформление сертификата"}
-                </h2>
-                <p id="cd-checkout-club" className="mt-3 text-sm leading-snug text-[#d3d3de]">
-                    {trial ? "Проверка платежа за 1 ₽. Такой код не действует в клубе." : `Только в ${CLUB_NAME} · ${CLUB_ADDRESS}`}
-                </p>
-
-                <div className="my-5 flex items-center gap-4 border-y border-white/20 py-4">
-                    <MiniCert effect={cfg.effect} skin={cfg.skin} image={cfg.image} nominal={cfg.nominal} label={false} className="h-[78px] w-[56px] shrink-0 rounded-md" />
-                    <div className="min-w-0 break-words text-sm leading-snug">
-                        <p className="text-[26px] font-bold leading-none tracking-[-0.03em]">{formatRub(cfg.nominal)}</p>
-                        <p className="mt-1.5">{skinName(cfg.skin)}{effect ? " · " + effect.name : ""} · {occasionLabel(cfg)}</p>
-                        <p className="text-[#d3d3de]">{cfg.to.trim() ? `Кому: ${cfg.to.trim()}` : "Без имени"}</p>
-                        {bonus.active && !trial && (
-                            <p className="mt-1 text-[13px] text-[#00F0FF]">+{BONUS_AMOUNT} бонусов при регистрации в приложении</p>
-                        )}
-                    </div>
+                <div className={action.summary} id="cd-summary">
+                    {open && <div className={action.sample} aria-hidden>
+                        <HoloCard cfg={cfg} tilt={false} idle={false} />
+                    </div>}
+                    <p className={action.greeting}>{occasionLine({...cfg, to:""})}</p>
+                    {cfg.to.trim() && <p>Кому <strong>{cfg.to.trim()}</strong></p>}
+                    {cfg.from.trim() && <p>От кого <strong>{cfg.from.trim()}</strong></p>}
+                    {cfg.message.trim() && <p className={action.note}>«{cfg.message.trim()}»</p>}
+                    <p className={action.total}>{formatRub(cfg.nominal)}</p>
+                    {bonus.active && !trial && <p className={action.bonus}>+{BONUS_AMOUNT} бонусов в подарок</p>}
                 </div>
 
-                <label htmlFor="cd-email" className="block text-[15px] font-medium">
-                    Ваш email для чека и промокода
-                </label>
+                <button type="button" onClick={onOpening} disabled={busy} className={action.movie}>
+                    <Play size={18} aria-hidden /> Как получатель откроет подарок
+                </button>
+                <label htmlFor="cd-email" className="block text-base font-semibold">Ваш email для чека</label>
                 <input
                     ref={emailRef}
                     id="cd-email"
@@ -154,14 +142,14 @@ export default function Checkout({ cfg, open, place, onClose }: Props) {
                         setError(null);
                     }}
                     placeholder="you@mail.ru"
-                    className="mt-2 h-[52px] w-full rounded-xl border border-white/35 bg-[#07070a] px-4 text-base text-white placeholder:text-white/60 focus:border-[#00F0FF] focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-[#00F0FF]"
+                    className="mt-2 h-[52px] w-full rounded border border-white/35 bg-[#07070a] px-4 text-base text-white placeholder:text-white/60 focus:border-[#00F0FF] focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-[#00F0FF]"
                 />
-                <p id="cd-email-hint" className="mt-2 text-sm leading-snug text-[#d3d3de]">
-                    Получателю можно отправить письмо или ссылку со страницы заказа.
+                <p id="cd-email-hint" className="mt-2 text-[15px] leading-snug text-[#d3d3de]">
+                    После оплаты вы сможете отправить подарок получателю по почте или поделиться ссылкой.
                 </p>
 
                 {error && (
-                    <p role="alert" className="mt-4 rounded-xl border border-[#ff5981]/60 bg-[#FF2E63]/10 p-3 text-sm text-[#ffd5df]">
+                    <p role="alert" className="mt-4 rounded-xl border border-[#ff5981]/60 bg-[#FF2E63]/10 p-3 text-[15px] text-[#ffd5df]">
                         {error.text}
                         {error.offline && (
                             <>
@@ -174,7 +162,7 @@ export default function Checkout({ cfg, open, place, onClose }: Props) {
                     </p>
                 )}
 
-                <p className="mt-5 flex items-center gap-2 text-sm">
+                <p className="mt-3 flex items-center gap-2 text-[15px]">
                     <ShieldCheck className="h-5 w-5 shrink-0 text-[#00F0FF]" aria-hidden />
                     Картой или через СБП на странице ЮKassa
                 </p>
@@ -187,7 +175,7 @@ export default function Checkout({ cfg, open, place, onClose }: Props) {
                     {busy ? <Loader2 className="h-5 w-5 shrink-0 motion-safe:animate-spin" aria-hidden /> : <ArrowRight size={20} aria-hidden />}
                 </button>
 
-                <p className="mt-3 text-[13px] leading-relaxed text-white/75">
+                <p className="mt-4 text-[15px] leading-snug text-white/75">
                     Нажимая «Оплатить», вы принимаете{" "}
                     <a href="/legal/offer" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">
                         оферту

@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import action from "./action.module.css";
+import s from "./drop.module.css";
 import { ArrowRight, MapPin, Smartphone } from "lucide-react";
 import { CLUB_ADDRESS, CLUB_NAME, MAPS_URL, PHONE, PHONE_HUMAN, telegramHelpUrl, track } from "./model";
 
@@ -9,7 +11,7 @@ function Steps({ items }: { items: string[] }) {
         <ol className="mb-6 mt-5 flex-1 space-y-4">
             {items.map((item, index) => (
                 <li key={item} className="flex items-start gap-3">
-                    <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#07070a] font-inter text-sm font-bold text-[#00F0FF]">
+                    <span aria-hidden className={s.stepNumber}>
                         0{index + 1}
                     </span>
                     <span className="pt-1 text-[16px] leading-snug text-[#d3d3de]">{item}</span>
@@ -19,8 +21,7 @@ function Steps({ items }: { items: string[] }) {
     );
 }
 
-const link = "inline-flex min-h-14 items-center justify-center gap-3 rounded-xl px-4 py-3 font-inter text-[16px] font-bold leading-tight tracking-normal transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00F0FF]";
-const column = "flex flex-col border-t border-white/20 pt-6";
+const column = "flex min-w-0 flex-col border-t-2 border-white/40 pt-6";
 
 export default function ActivationGuide({ title = "Как активировать промокод", forRecipient = false }: { title?: string; forRecipient?: boolean }) {
     const signIn = forRecipient
@@ -52,9 +53,9 @@ export default function ActivationGuide({ title = "Как активироват
                             rel="noopener noreferrer"
                             data-track="click_booking"
                             onClick={() => track("cert_drop_guide_app", { forRecipient })}
-                            className={`${link} bg-[#FF2E63] text-[#07070a] hover:bg-[#ff5981]`}
+                            className={action.primary}
                         >
-                            Скачать приложение CyberX
+                            <span className="text-balance">Скачать приложение CyberX</span>
                             <ArrowRight size={20} className="shrink-0" aria-hidden />
                         </a>
                     </div>
@@ -71,7 +72,7 @@ export default function ActivationGuide({ title = "Как активироват
                             href={MAPS_URL}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className={`${link} border border-white/40 hover:border-[#00F0FF] hover:text-[#00F0FF]`}
+                            className={action.secondary}
                         >
                             Открыть на карте
                             <ArrowRight size={20} className="shrink-0" aria-hidden />
@@ -80,10 +81,10 @@ export default function ActivationGuide({ title = "Как активироват
                 </div>
                 <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-white/20 pt-5 text-base">
                     <p className="w-full font-medium md:w-auto">Код пока не работает?</p>
-                    <a className="inline-flex min-h-11 items-center whitespace-nowrap font-semibold text-[#00F0FF] underline underline-offset-4 hover:text-white" href={`tel:${PHONE}`}>
+                    <a className={`${s.inlineLink} whitespace-nowrap`} href={`tel:${PHONE}`}>
                         {PHONE_HUMAN}
                     </a>
-                    <a href={telegramHelpUrl()} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 font-semibold text-[#00F0FF] underline underline-offset-4 hover:text-white">
+                    <a href={telegramHelpUrl()} target="_blank" rel="noopener noreferrer" className={s.inlineLink}>
                         Написать в Telegram <ArrowRight size={16} aria-hidden />
                     </a>
                 </div>

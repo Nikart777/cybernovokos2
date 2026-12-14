@@ -1,75 +1,136 @@
 .share {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-    gap: 12px;
-    margin-top: 20px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 254px), 1fr));
+    gap: 16px 14px;
+    margin: 20px 4px 0 0;
 }
 .share[data-email] > button:first-child { grid-column: 1 / -1 }
+.share > :is(button,a) { min-width: 0; text-align: center; text-wrap: balance }
+.share > :is(button,a) svg { flex: none }
+
 .dialog {
     position: fixed;
     inset: 0;
     margin: auto;
     padding: 0;
-    width: min(500px, calc(100vw - 24px));
+    width: min(520px, calc(100vw - 32px));
     max-width: none;
-    max-height: 92dvh;
+    max-height: 92vh;
+    max-height: min(92dvh, calc(100dvh - 32px));
     overflow: auto;
     overscroll-behavior: contain;
     color-scheme: dark;
     color: #fff;
-    background: #141419;
-    border: 1px solid #ffffff29;
-    border-radius: 24px;
-    font: 400 16px/1.45 var(--font-inter), sans-serif;
+    background: #14141c;
+    border: 2px solid #f4f4fa;
+    border-radius: 5px;
+    box-shadow: 0 0 0 3px #07070b, 5px 6px #07070b, 7px 8px #51e6ff;
+    font: 400 16px/1.45 var(--font-inter), system-ui, sans-serif;
     letter-spacing: -.015em;
     text-align: left;
 }
-.dialog::backdrop { background: #000c; backdrop-filter: blur(6px) }
-.dialog :is(button,input):focus-visible { outline: 2px solid #00f0ff; outline-offset: 3px }
-.dialog button:disabled { opacity: .58; cursor: not-allowed }
-.form { padding: clamp(18px, 4vw, 30px); position: relative }
-.close { position: absolute; right: 8px; top: 8px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px }
-.close:hover { background: #ffffff10 }
+.dialog::backdrop { background: #05050acf; backdrop-filter: blur(7px) }
+.form { position: relative; isolation: isolate; padding: clamp(16px, 4vw, 32px) }
+.form::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 auto;
+    height: 150px;
+    background:
+        radial-gradient(#ff699650 1px, transparent 1.4px) top right / 6px 6px,
+        linear-gradient(120deg, transparent 20%, #7d1036);
+    mask-image: radial-gradient(ellipse 75% 100% at top right, #000, transparent);
+    pointer-events: none;
+}
+.dialog .close { position: absolute; right: 12px; top: 12px }
+.marker {
+    display: inline-block;
+    padding: 4px 10px;
+    transform: skew(-7deg);
+    background: #51e6ff;
+    color: #07070b;
+    box-shadow: 2px 3px #07070b;
+    font-size: 14px;
+    font-weight: 850;
+    font-style: italic;
+}
 .title {
-    padding-right: 32px;
-    margin: 0 0 18px;
-    font: italic 900 clamp(18px, 5vw, 25px)/1.14 var(--font-tactic), sans-serif;
+    margin: 16px 0 18px;
+    font: italic 900 clamp(18px, 5vw, 27px)/1.1 var(--font-tactic), sans-serif;
     text-transform: uppercase;
     text-wrap: balance;
     letter-spacing: -.025em;
+    text-shadow: 2px 2px #07070b, 3px 4px #a82046;
     outline: none;
 }
-.note { font-size: 15px; color: #d3d3de; text-wrap: pretty }
-.help { margin-top: 8px; font-size: 13px; color: #b5b5c3 }
+.note { font-size: 15px; color: #e4e4ee; text-wrap: pretty }
+.help { margin-top: 9px; font-size: 14px; color: #c3c4d2 }
 .fields { min-width: 0 }
-.fields label { display: block; font-size: 15px; font-weight: 600; margin: 20px 0 8px }
+.fields label { display: block; font-size: 15px; font-weight: 700; margin: 20px 0 8px }
 .fields input[type=email] {
-    width: 100%; height: 52px; border: 1px solid #ffffff60;
-    background: #07070a; padding: 0 14px; border-radius: 12px; font-size: 16px;
+    width: 100%;
+    height: 50px;
+    padding: 0 14px;
+    border: 1.5px solid #bfc0cc;
+    border-radius: 4px;
+    background: #08080d;
+    color: #fff;
+    box-shadow: 2px 3px #07070b;
+    font-size: 16px;
 }
-.fields input::placeholder { color: #a0a0ad }
-.fields .confirm { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; font-weight: 500 }
-.confirm input { flex: none; width: 22px; height: 22px; accent-color: #ff2e63 }
-.primary {
-    display: flex; align-items: center; justify-content: center; gap: 10px;
-    width: 100%; margin-top: 22px; padding: 12px 15px; min-height: 56px;
-    color: #07070a; background: linear-gradient(110deg,#ff3766,#ff5684); border-radius: 32px;
-    font-weight: 700; font-size: 16px; line-height: 1.24; text-wrap: balance;
+.fields input::placeholder { color: #a7a9bb }
+.fields input[type=email]:focus, .confirm input:focus-visible, .edit:focus-visible {
+    outline: 2px solid #51e6ff;
+    outline-offset: 3px;
 }
-.primary svg { flex: none }
-.primary:hover:not(:disabled) { background: #ff5981 }
-.error { margin-top: 16px; padding: 12px; border-radius: 12px; border: 1px solid #ff598190; background: #ff2e631a; color: #ffd5df; font-size: 14px }
-.preview { margin-bottom: 20px }
+.fields .confirm {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    border: 1px solid #898b99;
+    padding: 12px;
+    background: #0c0c13;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 600;
+    line-height: 1.35;
+}
+.confirm input { flex: none; width: 22px; height: 22px; accent-color: #51e6ff }
+.confirm:has(input:checked) { border-color: #51e6ff; background: #51e6ff12 }
+.dialog .submit { display: flex; width: 100%; margin-top: 24px; text-align: left; text-wrap: balance }
+.error { margin-top: 16px; padding: 12px; border-left: 4px solid #ff6996; background: #ff48791a; color: #ffd5df; font-size: 15px }
+.preview { margin-bottom: 20px; min-width: 0 }
 .preview iframe {
-    border: 1px solid #ffffff29; margin-top: 12px; width: 100%; display: block;
-    height: clamp(200px, 34dvh, 360px); background: #07070a; border-radius: 12px;
+    border: 2px solid #bfc0cc;
+    margin-top: 12px;
+    display: block;
+    width: 100%;
+    height: clamp(200px, 26dvh, 360px);
+    background: #07070a;
+    border-radius: 4px;
 }
-.subject { color: #b5b5c3; font-size: 14px }
-.address { overflow-wrap: anywhere; font-weight: 600; font-size: 17px; margin-top: 3px }
-.edit { min-height: 44px; color: #00f0ff; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; margin-bottom: 4px }
+.subject { color: #51e6ff; font-size: 14px; font-weight: 750; font-style: italic }
+.address { overflow-wrap: anywhere; font-weight: 650; font-size: 17px; margin-top: 4px }
+.edit {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    color: #51e6ff;
+    font: italic 700 15px/1.2 var(--font-inter), system-ui, sans-serif;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    margin-bottom: 6px;
+}
+.edit:hover { color: #fff }
+.edit:disabled { opacity: .6; cursor: default }
 @media (min-width: 840px) {
-    .dialog[data-preview] { width: min(940px, 94vw) }
-    .dialog[data-preview] .content { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 32px }
+    .dialog[data-preview] { width: min(960px, 94vw) }
+    .dialog[data-preview] .content { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 32px }
     .preview { margin: 0 }
     .preview iframe { height: min(62dvh, 790px) }
+}
+@media (max-width: 480px) {
+    .title { margin-top: 22px }
 }

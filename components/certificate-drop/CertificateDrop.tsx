@@ -7,20 +7,25 @@ import Studio from "./Studio";
 import CardViewer from "./CardViewer";
 import GiftFinish from "./GiftFinish";
 import GiftReveal from "./GiftReveal";
+import RevealPreview from "./RevealPreview";
 import Checkout from "./Checkout";
 import Intro from "./IntroScroll";
-import { Club, Faq, Ideas, Places, Steps } from "./Sections";
+import { Club, Faq, Ideas, type GiftIdea } from "./Sections";
+import Storyboard from "./Storyboard";
+import ClubScenes from "./ClubScenes";
 import { cardEffect, configToQuery, GiftConfig, Rates, track } from "./model";
 
 type Props = { initial: GiftConfig; rates: Rates; mode: "studio" | "gift"; startAtStudio?: boolean };
 
 export default function CertificateDrop({ initial, rates, mode, startAtStudio = false }: Props) {
     const [cfg, setCfg] = useState(initial);
+    const [idea, setIdea] = useState<GiftIdea>();
     const [step, setStep] = useState(0);
     const [completed, setCompleted] = useState(0);
     const [editing, setEditing] = useState(false);
     const draft = `${step}.${completed}.${Number(editing)}`;
     const [paused, setPaused] = useState(false);
+    const [opening, setOpening] = useState(false);
     const [preview, setPreview] = useState(false);
     const [checkout, setCheckout] = useState<string | null>(null);
     const touched = useRef(false);
@@ -70,7 +75,8 @@ export default function CertificateDrop({ initial, rates, mode, startAtStudio = 
         }
     }, [mode, startAtStudio]);
 
-    const choose = (patch: Partial<GiftConfig>, place: string) => {
+    const choose = (patch: Partial<GiftConfig>, place: string, plan?: GiftIdea) => {
+        setIdea(plan);
         update(patch);
         setEditing(false);
         setStep(patch.nominal ? 2 : 1);
@@ -84,6 +90,12 @@ export default function CertificateDrop({ initial, rates, mode, startAtStudio = 
     const showPreview = () => {
         const field = document.querySelector<HTMLInputElement>("[data-gift-nominal]");
         if ((!field || field.reportValidity()) && !document.querySelector('#studio [aria-busy="true"]')) setPreview(true);
+    };
+    const showOpening = () => {
+        const field = document.querySelector<HTMLInputElement>("[data-gift-nominal]");
+        if ((field && !field.reportValidity()) || document.querySelector('#studio [aria-busy="true"]')) return;
+        track("cert_drop_preview_start", {place: checkout ? "checkout" : preview ? "card" : "studio"});
+        setOpening(true);
     };
     const buy = (place: string) => {
         const amount = document.querySelector<HTMLInputElement>("[data-gift-nominal]");
@@ -100,20 +112,22 @@ export default function CertificateDrop({ initial, rates, mode, startAtStudio = 
                 <main>
                     <Intro paused={paused} setPaused={setPaused} preview={showPreview} />
                     <div id="gift-cookie" />
-                    <Studio cfg={cfg} update={update} step={step} setStep={setStep} paused={paused}
+                    <Studio idea={idea} cfg={cfg} update={update} step={step} setStep={setStep} paused={paused}
                         completed={completed} setCompleted={setCompleted} editing={editing} setEditing={setEditing}
-                        rates={rates} onPreview={showPreview} onBuy={buy} />
-                    <Steps />
-                    <Places />
+                        rates={rates} onPreview={showPreview} onOpening={showOpening} onBuy={buy} />
+                    <Storyboard />
+                    <ClubScenes />
                     <Ideas rates={rates} choose={choose} />
                     <Faq />
                     <GiftFinish cfg={cfg} started={step > 0 || cfg !== initial || startAtStudio}
-                        paused={paused} modal={preview || checkout !== null} preview={showPreview} />
+                        paused={paused} modal={opening || preview || checkout !== null} preview={showPreview} />
                 </main>
                 <Club />
-                {preview && <CardViewer cfg={cfg} onClose={() => setPreview(false)} paused={paused} />}
-                <Checkout cfg={cfg} open={checkout !== null} place={checkout ?? ""} onClose={() => setCheckout(null)} />
+                {preview && <CardViewer onOpening={showOpening} cfg={cfg} onClose={() => setPreview(false)} paused={paused} />}
+                <Checkout onOpening={showOpening} cfg={cfg} open={checkout !== null} place={checkout ?? ""} onClose={() => setCheckout(null)} />
             </div>
+            {opening && <RevealPreview cfg={cfg} rates={rates} paused={paused} onClose={() => setOpening(false)}
+                returnLabel={checkout ? "К оформлению" : preview ? "К сертификату" : "В конструктор"} />}
         </MotionConfig>
     );
 }

@@ -17,6 +17,24 @@ import { Lock } from "lucide-react";
 import { CardMotif } from "./GiftEffects";
 import { EffectId, cardEffect, CODE_MASK, digitGroups, GiftConfig, imageUrl, occasionLine, rarityOf, SkinId } from "./model";
 
+/** Vector wordmark. Keep the same proportions as the original 505 × 97 logo. */
+export function CardLogo({ className }: { className?: string }) {
+    return (
+        <svg className={className} viewBox="0 0 1010 194" role="img" aria-label="CyberX Community">
+            <path fill="#fa0010" d="M296 29h61l32 29 30-29h48l-4 9 14-10-1 5 10-5-7 12 12-5-3 8-57 60 41 41-35-29 54 46-10-4 10 14-7-3 1 8h-66l-31-31-35 31h-5l26-28-34 28h-47l5-8-13 8 11-16-11 7 3-10 56-55-64-60 16 6-14-12 18 7-14-15 17 10Z"/>
+            <path fill="#fff" fillRule="evenodd" d="M26 66h57l-2 20H41l-3 31h40l-2 20H18Zm63 0h17l-5 51h26l6-51h18l-8 71-24 32 6-32H81Zm68 0 23-29-6 29h44l-8 71h-61Zm15 20-3 31h26l3-31Zm53-20h62l-2 20h-62Zm-3 25h62l-2 20h-62Zm-3 26h62l-2 20h-62Zm75-51h35l-2 20h-18l-8 73-15-22Zm169-1h54l-2 20h-40l-3 31h40l-2 20h-45l-10-10Zm60 0h57l-7 71h-57Zm15 20-3 31h24l3-31Zm49-20h56l-7 71h-16l5-51h-4l-5 51h-16l5-51h-4l-5 51h-17Zm63 0h56l-7 71h-16l5-51h-4l-5 51h-16l5-51h-4l-5 51h-17Zm62 0h17l-5 51h24l5-51h16l-7 71h-57Zm65-15 35 51 4-36h16l-9 85-35-50-3 36h-16Zm62 15h16l-2 20h-16Zm-3 25h16l-4 46h-17Zm25-25h57l-2 20h-20l-5 51h-17l5-51h-20Zm64 0h16l-5 50h24l5-50h16l-7 70-21 32 5-32h-40Z"/>
+        </svg>
+    );
+}
+
+function CardLayers() {
+    return <>
+        <span className={`${s.layer} ${s.skinBg}`} aria-hidden />
+        <span className={`${s.layer} ${s.pattern}`} aria-hidden />
+        <span className={`${s.layer} ${s.foil}`} aria-hidden />
+    </>;
+}
+
 /* ── Rolling number: each digit is a 0–9 column that slides into place ── */
 
 export function RollingNumber({ value }: { value: number }) {
@@ -182,20 +200,17 @@ export default function HoloCard({ cfg, tilt = true, idle = true, className = ""
                         "--mx": mxs,
                         "--my": mys,
                         "--rar": rarity.color,
-                        "--photo": cfg.image ? `url(${imageUrl(cfg.image)})` : undefined,
+                        "--photo": skin === "photo" && cfg.image ? `url(${imageUrl(cfg.image)})` : undefined,
                     } as unknown as React.CSSProperties
                 }
             >
-                <div className={`${s.layer} ${s.skinBg}`} aria-hidden />
-                <div className={`${s.layer} ${s.pattern}`} aria-hidden />
-                <div className={`${s.layer} ${s.foil}`} aria-hidden />
+                <CardLayers />
 
                 {effect && <CardMotif id={effect.id} />}
                 <div className={s.cardBody}>
                     <div className={s.cardTop}>
                         <div className={s.cardBrand}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src="/logo new.png" alt="CyberX" className={s.cardLogo} />
+                            <CardLogo className={s.cardLogo} />
                             <span className={s.cardClub}>Новокосино</span>
                         </div>
                     </div>
@@ -260,11 +275,9 @@ export function MiniCert({
         <span
             className={`${s.skin} relative block overflow-hidden ${className}`}
             data-skin={skin}
-            style={{ "--rar": rarity.color, "--photo": image ? `url(${imageUrl(image)})` : undefined } as React.CSSProperties}
+            style={{ "--rar": rarity.color, "--photo": skin === "photo" && image ? `url(${imageUrl(image)})` : undefined } as React.CSSProperties}
         >
-            <span className={`${s.layer} ${s.skinBg}`} aria-hidden />
-            <span className={`${s.layer} ${s.pattern}`} aria-hidden />
-            <span className={`${s.layer} ${s.foil}`} aria-hidden />
+            <CardLayers />
             {effect && <CardMotif id={effect} mini />}
             {!label && nominal ? <span className="absolute inset-x-0 bottom-0 z-[1] h-[3px]" style={{ background: rarity.color }} aria-hidden /> : null}
             {label && nominal ? (

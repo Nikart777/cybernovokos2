@@ -1,19 +1,21 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "framer-motion";
 import action from "./action.module.css";
-import { ArrowRight, CalendarCheck, Check, Copy, Lock, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarCheck, Check, Copy, Lock, Maximize, Minimize, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import s from "./drop.module.css";
-import HoloCard from "./HoloCard";
+import HoloCard, {CardLogo} from "./HoloCard";
+import CaseModel from "./CaseModel";
 import { Celebration } from "./GiftEffects";
 import CaseReel from "./CaseReel";
 import ActivationGuide from "./ActivationGuide";
-import { GiftHeader } from "./DropFooter";
-import { Burst, CONFETTI } from "./ui";
-import { configToQuery, formatRub, GiftConfig, PAGE_PATH, Rates, rarityOf, spendOf, track } from "./model";
+import RevealBurst from "./RevealBurst";
+import { useRevealFoley } from "./useRevealFoley";
+import r from "./reveal.module.css";
+import { cardEffect, configToQuery, formatRub, GiftConfig, occasionLine, PAGE_PATH, Rates, spendOf, track } from "./model";
 
-type Stage = "closed" | "spinning" | "open";
+type Stage = "closed" | "unlock" | "spinning" | "open";
 
 export function CodeBox({ code }: { code: string }) {
     const [done, setDone] = useState(false);
@@ -28,10 +30,10 @@ export function CodeBox({ code }: { code: string }) {
         }
     };
     return (
-        <div className="mt-5 flex items-center gap-3 rounded-xl border border-white/20 bg-[#141419] py-2.5 pl-4 pr-2.5">
+        <div className={s.voucher} data-copied={done || undefined}>
             <div className="min-w-0 flex-1 text-left">
-                <div className="font-inter text-xs font-semibold uppercase tracking-[0.06em] text-[#00F0FF]">Промокод</div>
-                <div className="select-all font-mono text-[clamp(1.3rem,4vw,1.75rem)] font-medium leading-tight tracking-[0.08em] text-white">
+                <div className="font-inter text-xs font-extrabold uppercase italic tracking-[0.06em] text-[#51e6ff]">Промокод</div>
+                <div className="select-all font-mono text-[clamp(1.3rem,4vw,1.75rem)] font-bold leading-tight tracking-[0.08em] text-white">
                     {code}
                 </div>
             </div>
@@ -39,7 +41,7 @@ export function CodeBox({ code }: { code: string }) {
                 type="button"
                 onClick={copy}
                 aria-label={done ? "Промокод скопирован" : "Скопировать промокод"}
-                className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#FF2E63] px-4 font-inter text-sm font-bold text-[#07070a] hover:bg-[#ff5981] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className={`${action.secondary} ${s.copyCode}`}
             >
                 {done ? <Check size={18} aria-hidden /> : <Copy size={18} aria-hidden />}
                 <span aria-live="polite" className="max-[400px]:sr-only">{done ? "Скопирован" : "Скопировать"}</span>
@@ -48,181 +50,210 @@ export function CodeBox({ code }: { code: string }) {
     );
 }
 
-/**
- * What the recipient sees. With `code` it is a paid gift (the code is revealed
- * inside the case); without it, a preview where the code stays locked.
- */
-export default function GiftReveal({ cfg, rates, code }: { cfg: GiftConfig; rates: Rates; code: string | null }) {
-    const reduce = useReducedMotion();
+type Props = {
+    cfg: GiftConfig;
+    rates: Rates;
+    code: string | null;
+    onReturn?: () => void;
+    returnLabel?: string;
+    paused?: boolean;
+};
+
+function Case({ open, unlocked }: {open: () => void; unlocked: boolean}) {
+    return <button type="button" onClick={open} aria-disabled={unlocked} aria-label="Открыть кейс с подарком"
+        className={r.present} data-unlock={unlocked || undefined}>
+        <span className={r.flare} aria-hidden />
+        <CaseModel unlocked={unlocked} />
+        {unlocked && <span className={r.radiance} aria-hidden />}
+    </button>;
+}
+
+function Streaks() {
+    return <div aria-hidden className={r.streaks}>
+        {Array.from({ length: 28 }, (_, i) =>
+            <i key={i} style={{
+                "--turn": (i * 360 / 28) + "deg", "--delay": -(i % 7) * .17 + "s",
+                "--length": (i % 3 + 1) * 6 + "vmax",
+            } as React.CSSProperties} />
+        )}
+    </div>;
+}
+
+export default function GiftReveal({ cfg, rates, code, onReturn, returnLabel = "В конструктор", paused = false }: Props) {
+    const reduceMotion = useReducedMotion();
+    const reduce = paused || reduceMotion;
     const [stage, setStage] = useState<Stage>("closed");
-    const rarity = rarityOf(cfg.nominal);
-    const from = cfg.from.trim();
-    const hall = spendOf(cfg.nominal, rates).find((x) => x.id === "hall");
-    const remaining = hall ? cfg.nominal - hall.value * rates.hall : 0;
+    const [theatre, setTheatre] = useState(false);
+    const [expandable, setExpandable] = useState(false);
+    const {enabled, toggle, play} = useRevealFoley();
+    const root = useRef<HTMLDivElement>(null);
+    const strip = useRef<HTMLDivElement>(null);
+    const winner = useRef<DOMRect>();
+    const card = useRef<HTMLDivElement>(null);
+    const skipMotion = useRef(false);
     const preview = !code;
-    const container = useRef<HTMLElement>(null);
+    const from = cfg.from.trim(), to = cfg.to.trim();
+    const hall = spendOf(cfg.nominal, rates).find(x => x.id === "hall");
+    const remaining = hall ? cfg.nominal - hall.value * rates.hall : 0;
+    const color = cardEffect(cfg.effect, cfg.nominal)?.color ?? "#ff4276";
 
     useEffect(() => {
-        if (stage === "closed") return;
-        // On short screens or when replaying below the fold the spinning
-        // strip and then the winner must return to the visible area.
-        const el = container.current;
-        if (!el) return;
-        const top = el.getBoundingClientRect().top;
-        if (top < 0 || window.innerHeight < 600) {
-            window.scrollTo({ top: window.scrollY + top, behavior: "instant" });
-        }
-    }, [stage]);
+        setExpandable(!onReturn && !!document.fullscreenEnabled);
+        const change = () => setTheatre(document.fullscreenElement === root.current);
+        document.addEventListener("fullscreenchange", change);
+        return () => document.removeEventListener("fullscreenchange", change);
+    }, [onReturn]);
 
-    const open = () => {
-        track(preview ? "cert_drop_preview_open" : "cert_drop_gift_open");
-        setStage(reduce ? "open" : "spinning");
+    const expand = async () => {
+        try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else await root.current?.requestFullscreen();
+        } catch { setExpandable(false); }
     };
 
-    const book = () => window.dispatchEvent(new CustomEvent("open-booking"));
+    const toTop = () => {
+        const dialog = root.current?.closest("dialog");
+        if (dialog) dialog.scrollTop = 0;
+        else if (document.fullscreenElement === root.current) root.current?.scrollTo({top:0, behavior:"instant"});
+        else window.scrollTo({top:0, behavior:"instant"});
+    };
 
-    return (
-        <div className={`${s.root} min-h-[100svh] selection:bg-[#FF2E63] selection:text-[#07070a]`} style={{ "--rar": "#FF2E63" } as React.CSSProperties}>
-            <div className={s.grain} aria-hidden />
+    const open = () => {
+        if (stage !== "closed") return;
+        track(preview ? "cert_drop_preview_open" : "cert_drop_gift_open");
+        toTop();
+        skipMotion.current = !!reduce;
+        if (!reduce) play("unlock");
+        setStage(reduce ? "open" : "unlock");
+    };
+    useEffect(() => {
+        if (stage !== "unlock") return;
+        const id = window.setTimeout(() => setStage("spinning"), 1440);
+        return () => window.clearTimeout(id);
+    }, [stage]);
 
-            {preview && (
-                <div className="relative z-[3] flex flex-wrap items-center justify-center gap-x-3 border-b border-white/10 bg-[#141419] px-4 py-1 text-center text-sm text-white">
-                    <span className="pt-2 sm:pt-0">Предпросмотр. Промокод появится после оплаты.</span>
-                    <a href={`${PAGE_PATH}?${configToQuery(cfg)}#studio`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-[#00F0FF] underline underline-offset-4">
-                        Вернуться к оформлению <ArrowRight size={16} aria-hidden />
-                    </a>
+    const deliver = (skip = false) => {
+        if (skip) play("stop");
+        skipMotion.current = skip || !!reduce;
+        winner.current = skip ? undefined : strip.current?.querySelector("[data-reel-winner]")?.getBoundingClientRect();
+        toTop();
+        setStage("open");
+    };
+    const again = () => {
+        play("stop");
+        winner.current = undefined;
+        toTop();
+        setStage("closed");
+    };
+
+    // Match the stopped reel slot to the real, responsive card using viewport coordinates.
+    useEffect(() => {
+        const el = card.current;
+        if (stage !== "open" || !el) return;
+        const start = winner.current;
+        if (!start || skipMotion.current || reduce || !el.animate) return;
+        const end = el.getBoundingClientRect();
+        const dx = start.left + start.width / 2 - end.left - end.width / 2;
+        const dy = start.top + start.height / 2 - end.top - end.height / 2;
+        const turn = el.animate([
+            { transform:`perspective(1200px) translate3d(${dx}px,${dy}px,0) scale(${start.width/end.width})`, offset:0 },
+            { transform:`perspective(1200px) translate3d(${dx*.62}px,${dy*.6-23}px,55px) rotateY(-62deg) rotateZ(-8deg) scale(.8)`, offset:.34 },
+            { transform:"perspective(1200px) translate3d(0,-7px,25px) rotateY(12deg) rotateZ(3deg) scale(1.05)", offset:.77 },
+            { transform:"perspective(1200px) translate3d(0,0,0) rotateY(0deg) rotateZ(0deg) scale(1)", offset:1 },
+        ], {duration:980, easing:"cubic-bezier(.22,.75,.32,1)"});
+        return () => turn.cancel();
+    }, [stage, reduce]);
+
+    const instant = reduce || (stage === "open" && skipMotion.current);
+    const Content = onReturn ? "div" : "main";
+    return <div className={`${s.root} ${r.world}`} ref={root} data-scene={stage} data-still={instant || undefined}
+        style={{"--reveal":color, "--rar":color} as React.CSSProperties}>
+        <header className={r.top}>
+            {onReturn ? <button type="button" className={r.back} onClick={onReturn}><ArrowLeft size={19} />{returnLabel}</button> :
+                preview ? <a className={r.back} href={`${PAGE_PATH}?${configToQuery(cfg)}#studio`}><ArrowLeft size={19} />К оформлению</a> :
+                <div className={r.logo}>
+                    <CardLogo/>
+                </div>}
+            {preview && <span className={r.preview}>Предпросмотр</span>}
+            <div className={r.tools}>
+                <button type="button" aria-label={enabled ? "Выключить звук" : "Включить звук"} title={enabled ? "Выключить звук" : "Включить звук"}
+                    aria-pressed={enabled} onClick={toggle} className={action.icon}>{enabled ? <Volume2/> : <VolumeX/>}</button>
+                {expandable && <button type="button" aria-label={theatre ? "Выйти из полноэкранного режима" : "На весь экран"} onClick={expand} className={action.icon}>
+                    {theatre ? <Minimize/> : <Maximize/>}
+                </button>}
+            </div>
+        </header>
+        <Content className={r.content}>
+            {(stage === "closed" || stage === "unlock") && <section className={r.locked}>
+                <div className={r.sun} aria-hidden />
+                <Streaks />
+                <div className={r.address}>
+                    <p className={r.sender}>{from ? `Дарит ${from}` : "Для тебя"}</p>
+                    <h1 className={r.headline}>{to ? <><span>{to},</span>{" "}это тебе!</> : "Тебе подарок!"}</h1>
                 </div>
-            )}
+                <Case open={open} unlocked={stage === "unlock"}/>
+                <button type="button" onClick={open} aria-disabled={stage !== "closed"} className={`${action.primary} ${r.go}`}>
+                    Открыть кейс <ArrowRight size={24} aria-hidden />
+                </button>
+                {stage === "unlock" && <div className={r.cut} aria-hidden />}
+            </section>}
 
-            <GiftHeader />
-            <main ref={container}>
-                <AnimatePresence mode="wait">
-                    {stage === "closed" && (
-                        <motion.section
-                            key="closed"
-                            exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 1.055 }}
-                            transition={{ duration: reduce ? 0 : 0.35 }}
-                            className={s.surprise}
-                        >
-                            <div className={s.rings} aria-hidden />
-                            <p className="relative max-w-full break-words font-inter text-[16px] font-semibold leading-snug text-[#00F0FF]">
-                                {from ? `${from} дарит тебе подарок` : "Тебе прислали подарок"}
-                            </p>
-                            <h1 className={`${s.display} relative mt-5 max-w-[18ch] text-balance font-tactic text-[clamp(1.6rem,6.8vw,3.65rem)] font-black uppercase italic leading-[1.02] text-white`}>
-                                Что в кейсе?
-                            </h1>
+            {stage === "spinning" && <section className={r.rolling}>
+                <div className={r.sun} aria-hidden />
+                <Streaks />
+                <h1 className={r.rollingTitle} aria-live="polite">Лови подарок!</h1>
+                <div ref={strip}>
+                    <CaseReel cfg={cfg} autoStart onStart={() => play("spin")} onWin={() => play("win")}
+                        onDone={() => deliver()} place={preview ? "preview" : "gift"} showButton={false} />
+                </div>
+                <button type="button" onClick={() => deliver(true)} className={r.skip}>Пропустить анимацию <ArrowRight size={18}/></button>
+            </section>}
 
-                            <button type="button" onClick={open} aria-label="Открыть кейс с подарком" className={s.caseButton}>
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src="/certificate-drop/case.webp" width="1260" height="630" alt="" fetchPriority="high" />
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={open}
-                                className={`${action.primary} min-w-[min(100%,240px)]`}
-                            >
-                                Открыть кейс
-                                <ArrowRight size={21} aria-hidden />
-                            </button>
-                        </motion.section>
-                    )}
-
-                    {stage === "spinning" && (
-                        <motion.section
-                            key="spinning"
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: .14 }}
-                            className={s.spinStage}
-                        >
-                            <h1 className={`${s.display} mb-8 px-4 text-balance text-center font-tactic text-[clamp(1.5rem,6.6vw,3rem)] font-black uppercase italic leading-[1.06] text-white`} aria-live="polite">Открываем кейс…</h1>
-                            <CaseReel cfg={cfg} autoStart onDone={() => setStage("open")} place={preview ? "preview" : "gift"} showButton={false} />
-                            <button type="button" onClick={() => setStage("open")} className="mx-auto mt-6 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[#00F0FF] underline underline-offset-4">
-                                Пропустить анимацию <ArrowRight size={16} aria-hidden />
-                            </button>
-                        </motion.section>
-                    )}
-
-                    {stage === "open" && (
-                        <motion.section key="open" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative z-[2]">
-                            <div className="relative overflow-hidden px-[max(18px,5vw)] pb-12 pt-6 sm:py-16 lg:py-24">
-                                <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-40" aria-hidden>
-                                    <div className={s.rays} style={{ top: "38%", left: "25%" }} />
-                                </div>
-                                <div className="relative mx-auto grid max-w-[1120px] grid-cols-1 items-center gap-8 md:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] md:gap-[6vw]">
-                                    <motion.div
-                                        initial={reduce ? false : { scale: 0.5, y: 80, opacity: 0 }}
-                                        animate={{ scale: 1, y: 0, opacity: 1 }}
-                                        transition={{ type: "spring", stiffness: 160, damping: 15 }}
-                                        className="relative mx-auto w-[min(60vw,290px)] md:w-full md:max-w-[360px]"
-                                    >
-                                        <Burst colors={[rarity.color, ...CONFETTI]} seed={cfg.nominal + 3} />
-                                        <HoloCard cfg={cfg} code={code} />
-                                        <Celebration cfg={cfg} />
-                                    </motion.div>
-
-                                    <motion.div
-                                        initial={reduce ? false : { opacity: 0, y: 20 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ delay: reduce ? 0 : 0.5, duration: 0.5 }}
-                                        className="mx-auto w-full max-w-[600px] text-center md:text-left"
-                                    >
-                                        <h1 aria-live="polite" className={`${s.display} mt-3 text-balance font-tactic text-[clamp(1.55rem,7.1vw,2.4rem)] font-black uppercase italic leading-[1.05] md:text-[clamp(1.85rem,3.8vw,3rem)] text-white`}>
-                                            <span className="whitespace-nowrap text-[#ff5981]">{formatRub(cfg.nominal).slice(0, -1)}<span className="font-inter text-[0.78em]">₽</span></span> в CyberX Новокосино
-                                        </h1>
-                                        {cfg.message.trim() && (
-                                            <blockquote className="mt-5 break-words border-l-2 border-[#FF2E63] pl-4 text-left text-[18px] leading-snug text-white">
-                                                {cfg.message}
-                                                {from && <footer className="mt-2 text-sm text-[#b5b5c3]">{from}</footer>}
-                                            </blockquote>
-                                        )}
-                                        <p className="mt-4 text-pretty text-[16px] leading-snug tracking-[-0.02em] text-[#d3d3de] sm:text-lg">
-                                            Трать баланс частями на игровые ПК, PS5, автосимуляторы и бар. Сертификат действует год со дня покупки.
-                                        </p>
-                                        {code ? (
-                                            <CodeBox code={code} />
-                                        ) : (
-                                            <p className="mt-5 flex items-center justify-center gap-2 md:justify-start text-left text-sm text-[#d3d3de]">
-                                                <Lock size={16} className="shrink-0" aria-hidden />
-                                                Промокод появится здесь после оплаты
-                                            </p>
-                                        )}
-                                        {!reduce && <button className={s.replay} type="button" onClick={open}>
-                                            <RotateCcw size={16} aria-hidden /> Открыть ещё раз
-                                        </button>}
-                                        {hall && hall.value > 0 && (
-                                            <p className="mt-4 text-pretty text-sm leading-relaxed text-[#b5b5c3]">
-                                                Например, {hall.value} ч за ПК в общем зале по {formatRub(rates.hall)} в час. {remaining > 0 && <>Останется {formatRub(remaining)} на бар или следующую игру.</>}
-                                            </p>
-                                        )}
-                                    </motion.div>
-                                </div>
+            {stage === "open" && <section className={r.opened}>
+                <div className={r.finale}>
+                    <div className={r.sky} aria-hidden>{!instant && <RevealBurst cfg={cfg}/>}</div>
+                    <div className={r.grid}>
+                        <div ref={card} className={r.card}>
+                            <HoloCard cfg={cfg} code={code} idle={!instant} tilt={!instant}/>
+                            {!instant && <Celebration cfg={cfg} />}
+                        </div>
+                        <div className={r.letter}>
+                            <h1 className={r.wish} data-long={occasionLine(cfg).length > 24 || undefined} aria-live="polite">{occasionLine(cfg)}</h1>
+                            {(cfg.message.trim() || from) && <blockquote className={r.note}>
+                                {cfg.message.trim()}
+                                {from && <footer>{cfg.message.trim() ? from : `Дарит ${from}`}</footer>}
+                            </blockquote>}
+                            <div className={r.prize}>
+                                <strong>{formatRub(cfg.nominal)}</strong><span>в CyberX Новокосино</span>
                             </div>
-
-                            <ActivationGuide title={code ? "Как забрать подарок" : "Как активировать после оплаты"} forRecipient />
-                            <div className="relative mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-5 px-5 py-10 xl:px-0">
-                                <button
-                                    type="button"
-                                    onClick={book}
-                                    className={`${s.buy} inline-flex min-h-14 items-center justify-center gap-3 rounded-xl px-5 py-3 text-[16px] font-bold`}
-                                >
-                                    <CalendarCheck size={19} className="shrink-0" aria-hidden />
-                                    Забронировать место
-                                </button>
-                                <a
-                                    href={PAGE_PATH}
-                                    onClick={() => track("cert_drop_regift")}
-                                    className="inline-flex min-h-11 items-center gap-2 text-[16px] font-medium text-[#00F0FF] underline underline-offset-4 hover:text-white"
-                                >
-                                    Собери свой сертификат <ArrowRight size={18} aria-hidden />
-                                </a>
+                            {code ? <CodeBox code={code}/> : <p className={r.lock}><Lock size={16}/>Промокод появится после оплаты</p>}
+                            <div className={r.links}>
+                                {!reduce && <button type="button" className={action.secondary} onClick={again}>
+                                    <RotateCcw size={18}/> Открыть ещё раз
+                                </button>}
+                                {onReturn && <button type="button" onClick={onReturn} className={action.primary}>{returnLabel} <ArrowRight/></button>}
+                                {!preview && <a className={s.inlineLink} href="#redeem">Как активировать <ArrowRight size={18}/></a>}
                             </div>
-                        </motion.section>
-                    )}
-                </AnimatePresence>
-            </main>
-        </div>
-    );
+                        </div>
+                    </div>
+                </div>
+                <div className={r.info} id="redeem">
+                    <p>Трать баланс частями на игровые ПК, PS5, автосимуляторы и бар. Сертификат действует год со дня покупки.</p>
+                    {hall && hall.value > 0 && <p>Например, {hall.value} ч за ПК в общем зале по {formatRub(rates.hall)} в час. {remaining > 0 && <>Останется {formatRub(remaining)} на бар или следующую игру.</>}</p>}
+                </div>
+                {!onReturn && <>
+                    <ActivationGuide title={code ? "Как забрать подарок" : "Как активировать после оплаты"} forRecipient />
+                    <div className="relative mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-5 px-5 py-10 xl:px-0">
+                        <button type="button" onClick={async () => {
+                            if (document.fullscreenElement) await document.exitFullscreen();
+                            window.dispatchEvent(new CustomEvent("open-booking"));
+                        }} className={action.primary}>Забронировать место <CalendarCheck size={19} aria-hidden /></button>
+                        <a href={PAGE_PATH} onClick={() => track("cert_drop_regift")} className={s.inlineLink}>
+                            Собери свой сертификат <ArrowRight size={18} aria-hidden />
+                        </a>
+                    </div>
+                </>}
+            </section>}
+        </Content>
+    </div>;
 }

@@ -73,7 +73,7 @@
     content:"";position:absolute;inset:3% 4.2%;border:1px solid #ffffff40; border-radius:3%;
     background:linear-gradient(145deg,#ffffff10,transparent 34% 72%,#ffffff12);
 }
-.back img { height:auto; width:50% }
+.back svg { height:auto; width:50% }
 .back span { font:italic 900 5cqw/1 var(--font-tactic),sans-serif; text-transform:uppercase; letter-spacing:.12em }
 .stamp {
     width:100%; flex:1; background:url("/certificate-drop/case.webp") center / 104% auto no-repeat;
@@ -88,10 +88,10 @@
 .controls { display:flex; justify-content:center; align-items:center; gap:12px; z-index:1 }
 .viewer button {
     display:inline-flex; justify-content:center; align-items:center; gap:12px;
-    width:56px; height:56px; border-radius:36px; background:#ffffff19; backdrop-filter:blur(15px);
+    width:56px; height:56px; border-radius:4px; border:1.5px solid #fff; background:#181821; box-shadow:3px 4px #07070b;
     transition:background .22s,transform .28s; color:#fff;
 }
-.viewer .resume { width:auto; padding:0 24px; color:#07070a; background:white; box-shadow:0 10px 25px -16px var(--glow); font-size:16px; font-weight:650; letter-spacing:-.02em }
+.viewer .resume { width:auto; padding:0 24px; color:#07070a; background:white; box-shadow:3px 4px #07070b,5px 6px var(--glow); font-size:17px; font-style:italic; font-weight:810; letter-spacing:-.02em }
 .viewer .close { position:absolute; top:max(15px,env(safe-area-inset-top)); right:clamp(16px,3vw,48px); z-index:2; width:46px; height:46px }
 .viewer button:hover { transform:scale(1.04); background:#ffffff2e }
 .viewer .resume:hover { background:#ff5684 }
@@ -108,7 +108,7 @@
 @media(max-width:600px) {
     .viewer { --size:min(82vw,51dvh) }
     .viewer button { width:48px; height:48px; gap:8px }
-    .viewer .resume { width:auto; padding:0 16px; font-size:clamp(13px,3.8vw,16px) }
+    .viewer .resume { width:auto; padding:0 11px; font-size:clamp(15px,3.8vw,16px) }
     .viewer .resume svg { width:19px }
     .controls { gap:8px }
 }
@@ -121,4 +121,20 @@
 @media (prefers-reduced-motion: reduce) {
     .swivel, .halo, .front::after, .back::after { animation:none }
     .front::after, .back::after { opacity:0 }
+}
+.choices { display:grid; justify-items:center; z-index:1; gap:10px; max-width:100% }
+.choices .play {
+    width:auto; min-height:44px; height:auto; font-size:16px; font-weight:740;
+    color:#51e6ff; letter-spacing:-.03em; background:transparent; border:none; box-shadow:none; line-height:1.24;
+}
+.choices .play svg { flex:none }
+@media(max-height:700px) {
+    .viewer .scene { gap:16px; padding-top:48px; padding-bottom:18px }
+    .viewer { --size:min(75vw,45dvh) }
+}
+@media(max-height:520px) and (orientation:landscape) {
+    .viewer { --size:min(48dvh,39vw) }
+    .viewer .scene { padding:18px 12px }
+    .choices { margin-top:35px }
+    .choices .play { font-size:15px }
 }
