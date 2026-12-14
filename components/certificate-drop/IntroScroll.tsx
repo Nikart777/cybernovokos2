@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useInView, useReducedMotion } from "framer-motion";
 import { ArrowRight, Rotate3D, Coffee, Gamepad2, Monitor, Pause, Play, Send } from "lucide-react";
 import { telegramHelpUrl, track } from "./model";
@@ -21,7 +21,64 @@ function SteeringWheel() {
     </svg>;
 }
 
+function useMobileHeader() {
+    const header = useRef<HTMLElement>(null);
+    useEffect(() => {
+        const bar = header.current;
+        const studio = document.getElementById("studio");
+        if (!bar || !studio) return;
+
+        const mobile = window.matchMedia("(max-width: 760px), (max-width: 970px) and (max-height: 520px)");
+        let last = window.scrollY;
+        let idle = 0;
+        const update = (scrolling: boolean) => {
+            const y = window.scrollY;
+            const { top, bottom } = studio.getBoundingClientRect();
+            // Use a point inside the screen so the bar clears the card before it reaches the top.
+            const line = window.innerHeight * .35;
+            const inside = top <= line && bottom > line;
+            // A smooth jump back to #studio can finish with just a fraction of a pixel.
+            const atStart = Math.abs(top) <= 1;
+            if (inside && scrolling && !atStart && Math.abs(y - last) < 8) return;
+            const readingUp = scrolling && y < last && !atStart;
+            last = y;
+            window.clearTimeout(idle);
+            bar.toggleAttribute("data-tucked", inside && !readingUp);
+            if (inside && readingUp) {
+                idle = window.setTimeout(() => update(false), 1800);
+            }
+        };
+        const scroll = () => update(true);
+        const settle = () => update(false);
+        const resize = new ResizeObserver(settle);
+        const stop = () => {
+            window.clearTimeout(idle);
+            resize.disconnect();
+            window.removeEventListener("scroll", scroll);
+            studio.removeEventListener("focusin", settle);
+            studio.removeEventListener("click", settle);
+            bar.removeAttribute("data-tucked");
+        };
+        const sync = () => {
+            if (!mobile.matches) return stop();
+            settle();
+            resize.observe(studio);
+            window.addEventListener("scroll", scroll, { passive: true });
+            studio.addEventListener("focusin", settle);
+            studio.addEventListener("click", settle);
+        };
+        sync();
+        mobile.addEventListener("change", sync);
+        return () => {
+            mobile.removeEventListener("change", sync);
+            stop();
+        };
+    }, []);
+    return header;
+}
+
 export default function Intro({ paused, setPaused, preview }: {paused: boolean; setPaused: (p: boolean) => void; preview: () => void}) {
+    const header = useMobileHeader();
     const [index, setIndex] = useState(0);
     const section = useRef<HTMLElement>(null);
     const inView = useInView(section, { amount: .45 });
@@ -32,7 +89,7 @@ export default function Intro({ paused, setPaused, preview }: {paused: boolean; 
     return (
         <section ref={section} className={css.hero} id="top" aria-labelledby="gift-head" data-slide={chosen.image}>
             <div className={css.wrap}>
-                <header className={css.header}>
+                <header className={css.header} ref={header}>
                     <a href="/" aria-label="CyberX Новокосино, главная">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src="/logo new.png" className={css.logo} alt="CyberX Community" />

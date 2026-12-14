@@ -376,6 +376,20 @@
     .editor nav span { display:none }
     .contact { gap:4% }
 }
+@media (max-width: 760px), (max-width: 970px) and (max-height: 520px) {
+    .page { --mobile-bar: calc(56px + env(safe-area-inset-top, 0px)) }
+    .page main > section:not(.studio), .page > .club { scroll-margin-top: calc(var(--mobile-bar) - 110px) }
+    .hero { z-index: 10; padding-top: var(--mobile-bar) }
+    .hero .header {
+        position: fixed; inset: 0 0 auto; z-index: 5; height: var(--mobile-bar);
+        padding: env(safe-area-inset-top, 0px) var(--gutter) 0;
+        background: #08080d;
+        transition: transform .22s cubic-bezier(.22,.74,.28,1);
+    }
+    .hero .header[data-tucked]:not(:focus-within) {
+        transform: translateY(-100%); pointer-events: none;
+    }
+}
 @media (max-width: 760px) {
     .page { --gutter: max(17px,5vw) }
     .header { height: 66px; gap: 8px }
