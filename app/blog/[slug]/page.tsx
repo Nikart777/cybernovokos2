@@ -41,7 +41,7 @@ export function generateMetadata({ params }: BlogPostPageProps): Metadata {
       modifiedTime: post.updated,
       locale: "ru_RU",
       siteName: "CyberX Новокосино",
-      images: [{ url: post.image, width: 1200, height: 630, alt: post.imageAlt }],
+      images: [{ url: post.image, alt: post.imageAlt }],
     },
     twitter: {
       card: "summary_large_image",
@@ -186,10 +186,10 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
 
         <div className="px-4 py-10 md:px-10 md:py-14">
           <div className="mx-auto max-w-[860px]">
-            <BlogInteractive />
+            {post.showVisitPlanner && <BlogInteractive />}
 
             <div className="space-y-16">
-              {post.sections.map((section, index) => (
+              {post.sections.map((section) => (
                 <section key={section.id} id={section.id} className="scroll-mt-28">
                   <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-[#00F0FF]">
                     {section.eyebrow}
@@ -235,12 +235,18 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
                     </ul>
                   )}
 
-                  {index === 2 && (
+                  {section.link && (
+                    <Link
+                      href={section.link.href}
+                      className="mt-5 inline-block text-base font-semibold leading-7 text-[#00F0FF] underline underline-offset-4 hover:text-white"
+                    >
+                      {section.link.label}
+                    </Link>
+                  )}
+
+                  {section.tip && (
                     <div className="my-10 border border-[#FF2E63]/30 bg-[#FF2E63]/10 p-5">
-                      <p className="text-base leading-8 text-white/76">
-                        Небольшой лайфхак: если вы пришли компанией, сначала выберите один главный формат вечера.
-                        Иначе первые полчаса легко уйдут не на игры, а на споры между ПК, PS5 и автосимом.
-                      </p>
+                      <p className="text-base leading-8 text-white/76">{section.tip}</p>
                     </div>
                   )}
                 </section>
@@ -249,17 +255,13 @@ export default function BlogPostPage({ params }: BlogPostPageProps) {
 
             <section className="my-16 border-y border-white/10 py-8">
               <h2 className="font-inter text-3xl font-black text-white">Коротко</h2>
-              <p className="mt-4 text-lg leading-9 text-white/70">
-                Для первого визита в CyberX Новокосино лучше заложить 2-3 часа, заранее выбрать зону,
-                уточнить бонусы до оплаты и не пытаться попробовать все сразу. Если хочется необычного
-                вечера, начните с автосимулятора: он быстро превращает обычный поход в клуб в мини-событие.
-              </p>
+              <p className="mt-4 text-lg leading-9 text-white/70">{post.summary}</p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link
-                  href="/prices"
+                  href={post.action.href}
                   className="bg-[#FF2E63] px-5 py-3 text-sm font-black uppercase tracking-[0.12em] text-white transition hover:bg-white hover:text-black"
                 >
-                  Смотреть цены
+                  {post.action.label}
                 </Link>
                 <Link
                   href="/contacts"

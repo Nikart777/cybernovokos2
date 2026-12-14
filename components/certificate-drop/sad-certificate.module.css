@@ -1,0 +1,56 @@
+.scene {
+    display: block;
+    width: min(100%, 460px);
+    height: auto;
+    margin-inline: auto;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.float, .lift { transform-origin: 230px 226px }
+.float { animation: drift 4.2s ease-in-out infinite }
+.lift { transition: transform .48s cubic-bezier(.2,.82,.22,1.19) }
+.lid {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: blink 5.3s ease-in-out infinite;
+}
+.pupil { transition: transform .3s ease-out }
+.sad, .joy { transition: opacity .16s ease }
+.joy, .scene[data-cheer=true] .sad, .splash { opacity: 0 }
+.scene[data-cheer=true] .joy { opacity: 1 }
+.scene[data-cheer=true] .lift { transform: translateY(-13px) rotate(11deg) }
+.scene[data-cheer=true] .pupil { transform: translate(6px, 2px) }
+
+.drop { animation: fall 4.2s linear infinite }
+.splash { animation: spray 4.2s ease-out infinite }
+
+@keyframes drift {
+    0%, 100% { transform: translateY(3px) rotate(-.8deg) }
+    50% { transform: translateY(-6px) rotate(.8deg) }
+}
+@keyframes blink {
+    0%, 53%, 57%, 91%, 95%, 100% { transform: scaleY(1) }
+    55%, 93% { transform: scaleY(.045) }
+}
+@keyframes fall {
+    0%, 100% { transform: translateY(1px) scale(.8) }
+    45% { transform: translateY(-5px) scale(1) }
+    61% { transform: translateY(-3px) scale(.94, 1.12) }
+    67% { transform: translateY(10px) scale(.86, 1.23) }
+    72% { transform: translateY(56px) scale(.86, 1.25) }
+    77% { transform: translateY(139px) scale(.96, 1.04); opacity: 1 }
+    79% { transform: translateY(183px) scale(1.35, .22); opacity: 0 }
+    80% { transform: scale(.2); opacity: 0 }
+    85% { transform: translateY(1px) scale(.4); opacity: 1 }
+}
+@keyframes spray {
+    0%, 77%, 100% { transform: scale(.35, 0); opacity: 0 }
+    79% { transform: scale(.7, .65); opacity: 1 }
+    84% { transform: scale(1, 1); opacity: .8 }
+    89% { transform: scale(1.3, .25); opacity: 0 }
+}
+.scene[data-paused=true] * { animation: none; transition: none }
+@media (prefers-reduced-motion: reduce) {
+    .scene * { animation: none; transition: none }
+}

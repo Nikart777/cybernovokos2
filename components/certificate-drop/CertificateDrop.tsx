@@ -1,118 +1,119 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import s from "./drop.module.css";
+import { MotionConfig } from "framer-motion";
+import css from "./gift.module.css";
 import Studio from "./Studio";
+import CardViewer from "./CardViewer";
+import GiftFinish from "./GiftFinish";
 import GiftReveal from "./GiftReveal";
 import Checkout from "./Checkout";
-import IntroScroll from "./IntroScroll";
-import { BuyBar, DemoSection, FaqSection, FinalSection, GiftIdeasSection, RevealModal, SpendSection, StepsSection } from "./Sections";
-import { configToQuery, GiftConfig, Rates, rarityOf, track } from "./model";
-
-function useOnScreen(ref: React.RefObject<Element>, margin = "0px") {
-    // null until the first observation, so nothing flickers on load
-    const [on, setOn] = useState<boolean | null>(null);
-    useEffect(() => {
-        const el = ref.current;
-        if (!el) return;
-        const io = new IntersectionObserver(([e]) => setOn(e.isIntersecting), { rootMargin: margin });
-        io.observe(el);
-        return () => io.disconnect();
-    }, [ref, margin]);
-    return on;
-}
+import Intro from "./IntroScroll";
+import { Club, Faq, Ideas, Places, Steps } from "./Sections";
+import { cardEffect, configToQuery, GiftConfig, Rates, track } from "./model";
 
 type Props = { initial: GiftConfig; rates: Rates; mode: "studio" | "gift"; startAtStudio?: boolean };
 
 export default function CertificateDrop({ initial, rates, mode, startAtStudio = false }: Props) {
-    const [cfg, setCfg] = useState<GiftConfig>(initial);
+    const [cfg, setCfg] = useState(initial);
+    const [step, setStep] = useState(0);
+    const [completed, setCompleted] = useState(0);
+    const [editing, setEditing] = useState(false);
+    const draft = `${step}.${completed}.${Number(editing)}`;
+    const [paused, setPaused] = useState(false);
+    const [preview, setPreview] = useState(false);
+    const [checkout, setCheckout] = useState<string | null>(null);
     const touched = useRef(false);
+    // Native section links can create a history entry with a null state.
+    // Keep the original route state when updating a draft after such a jump.
+    const routeState = useRef<unknown>(null);
+    useEffect(() => {
+        routeState.current = window.history.state;
+        const saved = new URLSearchParams(location.search).get("draft");
+        if (saved && /^[0-6]\.\d{1,2}\.[01]$/.test(saved)) {
+            const [current, done, edit] = saved.split(".").map(Number);
+            setStep(current);
+            setCompleted(done & 63);
+            setEditing(!!edit && current < 6);
+            touched.current = true;
+        }
+    }, []);
 
     const update = useCallback((patch: Partial<GiftConfig>) => {
-        setCfg((c) => ({ ...c, ...patch }));
+        setCfg(c => {
+            const next = { ...c, ...patch };
+            next.effect = cardEffect(next.effect, next.nominal)?.id;
+            return next;
+        });
         if (!touched.current) {
             touched.current = true;
             track("cert_drop_edit", { field: Object.keys(patch)[0] });
         }
     }, []);
 
-    // Keep the design in the address bar so a refresh or a shared link restores it.
     useEffect(() => {
-        if (mode !== "studio" || !touched.current) return;
+        if (mode !== "studio" || (!touched.current && step === 0 && !completed)) return;
         const id = window.setTimeout(() => {
-            window.history.replaceState(window.history.state, "", `${window.location.pathname}?${configToQuery(cfg)}`);
-        }, 350);
+            const url = new URL(window.location.href);
+            url.search = configToQuery(cfg, {draft});
+            if (!url.hash) url.hash = "studio";
+            const state = window.history.state ?? routeState.current;
+            if (state) window.history.replaceState(state, "", url);
+            else History.prototype.replaceState.call(window.history, null, "", url);
+        }, 220);
         return () => window.clearTimeout(id);
-    }, [cfg, mode]);
+    }, [cfg, mode, draft, step, completed]);
 
-    const introRef = useRef<HTMLElement>(null);
-    const heroCtaRef = useRef<HTMLDivElement>(null);
-    const demoRef = useRef<HTMLElement>(null);
-    const finalRef = useRef<HTMLElement>(null);
-    const introOn = useOnScreen(introRef, "0px 0px -50% 0px");
-    // The constructor leads with its own buttons, so the floating bar waits until it is passed.
-    const studioRef = useRef<HTMLElement | null>(null);
     useEffect(() => {
-        studioRef.current = document.getElementById("studio");
-    }, []);
-    const studioOn = useOnScreen(studioRef as React.RefObject<Element>, "0px 0px -30% 0px");
-    // Phones: while the constructor fills the top of the screen the site header steps aside.
-    const studioAtTop = useOnScreen(studioRef as React.RefObject<Element>, "0px 0px -88% 0px");
-    const [headerTucked, setHeaderTucked] = useState(false);
-    useEffect(() => {
-        const tuck = studioAtTop === true && window.matchMedia("(max-width: 1023px)").matches;
-        setHeaderTucked(tuck);
-        window.dispatchEvent(new CustomEvent("cx-header-hide", { detail: tuck }));
-    }, [studioAtTop]);
-    useEffect(() => () => void window.dispatchEvent(new CustomEvent("cx-header-hide", { detail: false })), []);
-    const heroCtaOn = useOnScreen(heroCtaRef);
+        if (mode === "studio" && (startAtStudio || window.location.hash === "#studio")) {
+            document.getElementById("studio")?.scrollIntoView({ block: "start", behavior: "instant" });
+        }
+    }, [mode, startAtStudio]);
 
-    // Someone coming back to their own design (link with params) skips the intro.
-    useEffect(() => {
-        if (mode === "studio" && startAtStudio) document.getElementById("studio")?.scrollIntoView({ block: "start" });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-    const finalOn = useOnScreen(finalRef, "0px 0px -20% 0px");
-
-    const [trigger, setTrigger] = useState(0);
-    const [revealOpen, setRevealOpen] = useState(false);
-    const [checkout, setCheckout] = useState<string | null>(null);
-    const openCheckout = useCallback((place: string) => {
-        setRevealOpen(false);
+    const choose = (patch: Partial<GiftConfig>, place: string) => {
+        update(patch);
+        setEditing(false);
+        setStep(patch.nominal ? 2 : 1);
+        track("cert_drop_pick", { place });
+        requestAnimationFrame(() => {
+            const studio = document.getElementById("studio");
+            studio?.focus({ preventScroll: true });
+            studio?.scrollIntoView({ block: "start" });
+        });
+    };
+    const showPreview = () => {
+        const field = document.querySelector<HTMLInputElement>("[data-gift-nominal]");
+        if ((!field || field.reportValidity()) && !document.querySelector('#studio [aria-busy="true"]')) setPreview(true);
+    };
+    const buy = (place: string) => {
+        const amount = document.querySelector<HTMLInputElement>("[data-gift-nominal]");
+        if (amount && !amount.reportValidity()) return;
+        track("cert_drop_buy_open", { place, nominal: cfg.nominal });
+        setPreview(false);
         setCheckout(place);
-    }, []);
-
-    const openCase = useCallback(() => {
-        demoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-        window.setTimeout(() => setTrigger((v) => v + 1), 650);
-    }, []);
-    const closeReveal = useCallback(() => setRevealOpen(false), []);
-    const respin = useCallback(() => {
-        setRevealOpen(false);
-        window.setTimeout(() => setTrigger((v) => v + 1), 350);
-    }, []);
-    const editDesign = useCallback(() => {
-        document.getElementById("studio")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, []);
+    };
 
     if (mode === "gift") return <GiftReveal cfg={cfg} rates={rates} code={null} />;
-
-    const rarity = rarityOf(cfg.nominal);
     return (
-        <div className={s.root} style={{ "--rar": rarity.color, "--pin-top": headerTucked ? "8px" : "66px" } as React.CSSProperties}>
-            <main>
-                <IntroScroll sectionRef={introRef} />
-                <Studio cfg={cfg} update={update} rates={rates} onOpenCase={openCase} onBuy={openCheckout} ctaRef={heroCtaRef} />
-                <DemoSection ref={demoRef} cfg={cfg} trigger={trigger} onDone={() => setRevealOpen(true)} />
-                <SpendSection cfg={cfg} update={update} rates={rates} />
-                <GiftIdeasSection />
-                <StepsSection onOpenCase={openCase} />
-                <FaqSection />
-                <FinalSection ref={finalRef} cfg={cfg} onEdit={editDesign} onBuy={openCheckout} />
-            </main>
-            <BuyBar cfg={cfg} visible={heroCtaOn === false && !introOn && !studioOn && !finalOn && !revealOpen && !checkout} onBuy={openCheckout} />
-            <RevealModal cfg={cfg} open={revealOpen} onClose={closeReveal} onRespin={respin} onBuy={openCheckout} />
-            <Checkout cfg={cfg} open={checkout !== null} place={checkout ?? ""} onClose={() => setCheckout(null)} />
-        </div>
+        <MotionConfig reducedMotion={paused ? "always" : "user"}>
+            <div className={css.page} data-paused={paused || undefined}>
+                <main>
+                    <Intro paused={paused} setPaused={setPaused} preview={showPreview} />
+                    <div id="gift-cookie" />
+                    <Studio cfg={cfg} update={update} step={step} setStep={setStep} paused={paused}
+                        completed={completed} setCompleted={setCompleted} editing={editing} setEditing={setEditing}
+                        rates={rates} onPreview={showPreview} onBuy={buy} />
+                    <Steps />
+                    <Places />
+                    <Ideas rates={rates} choose={choose} />
+                    <Faq />
+                    <GiftFinish cfg={cfg} started={step > 0 || cfg !== initial || startAtStudio}
+                        paused={paused} modal={preview || checkout !== null} preview={showPreview} />
+                </main>
+                <Club />
+                {preview && <CardViewer cfg={cfg} onClose={() => setPreview(false)} paused={paused} />}
+                <Checkout cfg={cfg} open={checkout !== null} place={checkout ?? ""} onClose={() => setCheckout(null)} />
+            </div>
+        </MotionConfig>
     );
 }

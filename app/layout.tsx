@@ -249,7 +249,13 @@ export default function RootLayout({
             window.dataLayer = window.dataLayer || [];
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
-            gtag('config', 'G-T6L6MKR798');
+            var giftPath = location.pathname.split('/');
+            var giftView = giftPath[1] === 'certificate';
+            var giftSection = ['order', 'g'].includes(giftPath[2]) ? '/' + giftPath[2] : '';
+            gtag('config', 'G-T6L6MKR798', giftView ? {
+                page_location: location.origin + '/certificate' + giftSection,
+                page_title: 'Сертификаты CyberX' + giftSection
+            } : {});
             }
           `}
                 </Script>
@@ -267,7 +273,16 @@ export default function RootLayout({
         k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
     })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=105894251', 'ym');
 
-    ym(105894251, 'init', {ssr:true, webvisor:true, clickmap:true, referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
+    // Gift URLs can carry names, wishes and private order links.
+    var route = location.pathname.split('/');
+    var gift = route[1] === 'certificate';
+    var section = ['order','g'].includes(route[2]) ? '/' + route[2] : '';
+    ym(105894251, 'init', {
+        ssr:true, webvisor:!gift, clickmap:!gift, referrer: document.referrer,
+        url: gift ? location.origin + '/certificate' + section : location.href,
+        title: gift ? 'Сертификаты CyberX' + section : document.title,
+        accurateTrackBounce:true, trackLinks:!gift
+    });
     }
                         `
                     }}

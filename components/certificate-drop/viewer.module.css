@@ -1,0 +1,124 @@
+.viewer {
+    --size: min(74vw, 49dvh, 470px);
+    --haze: color-mix(in srgb,var(--glow) 34%,transparent);
+    max-width:none; max-height:none; width:100%; height:100dvh; padding:0; margin:0;
+    background:#050509; border:none; color:white; overscroll-behavior:contain;
+}
+.viewer::backdrop { background:#050509 }
+.scene {
+    isolation:isolate; display:grid; justify-items:center; align-items:center; align-content:center;
+    position:relative; min-height:100%; overflow:hidden; gap:clamp(34px,6dvh,76px);
+    padding: max(44px,env(safe-area-inset-top)) 12px max(24px,env(safe-area-inset-bottom));
+    background: radial-gradient(ellipse 52% 62% at 50% 46%,#17121e,transparent);
+}
+.scene::before {
+    content:""; position:absolute; inset:0; z-index:-1;
+    background:radial-gradient(#ffeefc32 1px,transparent 1.4px) center / 7px 7px;
+    mask:radial-gradient(ellipse at center,#000,transparent 78%);
+}
+.halo {
+    position:absolute; width:calc(3.2 * var(--size)); height:150%; z-index:-2;
+    background:conic-gradient(from 25deg, transparent 5%, var(--haze), transparent 22% 42%,#00c6ff30,transparent 68% 88%,var(--haze),transparent);
+    animation:aurora 16s linear infinite; filter:blur(58px); mask:radial-gradient(ellipse,#000 24%,transparent 72%);
+}
+.rig {
+    width:var(--size); aspect-ratio:5 / 7; position:relative; perspective:calc(3.8 * var(--size));
+    user-select:none; -webkit-user-select:none; touch-action:none;
+}
+.rig::before, .rig::after {
+    content:""; position:absolute; z-index:-1; width:220%; height:148%; left:-60%; top:-26%;
+    background:linear-gradient(123deg,transparent 45%,var(--haze) 48%,#ffb0ca88 48.14%,transparent 48.3% 50%,#ff4e8052 50.1%,transparent 50.3%);
+    mask:radial-gradient(#000 12%,transparent 70%); opacity:.85;
+}
+.rig::after {
+    background:repeating-conic-gradient(from -18deg, #fff8 0deg .18deg,transparent .28deg 4deg,#ff347b77 4.1deg 4.58deg,transparent 4.7deg 12deg);
+    mask:radial-gradient(closest-side,transparent 33%,#0009 60%,transparent);
+}
+.orbit {
+    position:absolute; inset:92% -22% -8%; border:1px solid #ffffff4d;
+    border-radius:50%; box-shadow:inset 0 0 18px var(--haze),0 0 28px var(--haze);
+    mask:linear-gradient(180deg,transparent,#000);
+}
+.orbit::before {
+    content:""; position:absolute; inset:0; border-radius:inherit; margin:auto;
+    width:80%; height:48%; background:var(--glow); filter:blur(24px); opacity:.44;
+}
+.swivel, .card, .front, .back, .edge {
+    position:absolute; inset:0; border-radius:5.5% / 3.93%;
+}
+.swivel, .card { transform-style:preserve-3d }
+.swivel { cursor:grab; animation:hover 8s ease-in-out infinite }
+.swivel:active { cursor:grabbing; animation-play-state:paused }
+.card { pointer-events:none }
+.front, .back {
+    backface-visibility:hidden; -webkit-backface-visibility:hidden; transform:translateZ(1.6px);
+    box-shadow:0 0 0 1px #ffffff57;
+}
+.edge {
+    background:linear-gradient(115deg,#14141c,#302234 39%,#08080a 63%,#47304a);
+    box-shadow:0 0 60px var(--haze);
+}
+.edge::after {
+    content:"";position:absolute; inset:3% 0; width:3px; background:#e7d2ef;
+    transform:rotateY(90deg); left:0;
+}
+.back {
+    transform:rotateY(180deg) translateZ(1.6px); overflow:hidden;
+    display:flex; flex-direction:column; align-items:center; justify-content:space-between;
+    padding:10% 6%; container-type:inline-size;
+    background:repeating-linear-gradient(130deg,#ffffff06 1px,transparent 2px 6px),
+        radial-gradient(ellipse at 50% 51%,var(--haze),transparent 65%),#0a0a11;
+}
+.back::before {
+    content:"";position:absolute;inset:3% 4.2%;border:1px solid #ffffff40; border-radius:3%;
+    background:linear-gradient(145deg,#ffffff10,transparent 34% 72%,#ffffff12);
+}
+.back img { height:auto; width:50% }
+.back span { font:italic 900 5cqw/1 var(--font-tactic),sans-serif; text-transform:uppercase; letter-spacing:.12em }
+.stamp {
+    width:100%; flex:1; background:url("/certificate-drop/case.webp") center / 104% auto no-repeat;
+    filter:drop-shadow(0 14px 20px #000a);
+}
+.front::after, .back::after {
+    content:""; position:absolute; inset:0; z-index:5; border-radius:inherit;
+    background:linear-gradient(117deg, transparent 29%, #51f8ff0b 37%, #ebcaff46 44%, #fff6 46%, #ff8ac426 49%, #ffffff12 55%, transparent 61%);
+    background-size:340% 100%; mix-blend-mode:screen; animation:foil 5.6s ease-in-out infinite;
+}
+.back::after { animation-delay:-.55s }
+.controls { display:flex; justify-content:center; align-items:center; gap:12px; z-index:1 }
+.viewer button {
+    display:inline-flex; justify-content:center; align-items:center; gap:12px;
+    width:56px; height:56px; border-radius:36px; background:#ffffff19; backdrop-filter:blur(15px);
+    transition:background .22s,transform .28s; color:#fff;
+}
+.viewer .resume { width:auto; padding:0 24px; color:#07070a; background:white; box-shadow:0 10px 25px -16px var(--glow); font-size:16px; font-weight:650; letter-spacing:-.02em }
+.viewer .close { position:absolute; top:max(15px,env(safe-area-inset-top)); right:clamp(16px,3vw,48px); z-index:2; width:46px; height:46px }
+.viewer button:hover { transform:scale(1.04); background:#ffffff2e }
+.viewer .resume:hover { background:#ff5684 }
+.viewer button:active { transform:scale(.97) }
+.turn svg { transition:transform .35s }
+.turn:hover svg { transform:rotate(-30deg) }
+@keyframes hover {
+    0%,100% { transform:rotateX(5deg) rotateY(-12deg) rotateZ(-4deg) }
+    35% { transform:translateY(-1.6%) rotateX(-3deg) rotateY(5deg) rotateZ(1deg) }
+    65% { transform:rotateX(4deg) rotateY(15deg) rotateZ(3deg) }
+}
+@keyframes foil { 0%,8% { background-position:105% 50% } 48%,100% { background-position:-10% 50% } }
+@keyframes aurora { to { transform:rotate(360deg) } }
+@media(max-width:600px) {
+    .viewer { --size:min(82vw,51dvh) }
+    .viewer button { width:48px; height:48px; gap:8px }
+    .viewer .resume { width:auto; padding:0 16px; font-size:clamp(13px,3.8vw,16px) }
+    .viewer .resume svg { width:19px }
+    .controls { gap:8px }
+}
+@media (max-height:520px) and (orientation:landscape) {
+    .viewer { --size:min(52dvh,39vw) }
+    .scene { grid-template-columns:1fr 1fr; gap:10px; padding:14px }
+    .controls { flex-direction:column-reverse }
+    .viewer .resume { font-size:14px; padding:0 14px }
+}
+@media (prefers-reduced-motion: reduce) {
+    .swivel, .halo, .front::after, .back::after { animation:none }
+    .front::after, .back::after { opacity:0 }
+}

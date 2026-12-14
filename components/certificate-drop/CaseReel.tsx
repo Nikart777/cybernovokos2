@@ -1,181 +1,150 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import { Package } from "lucide-react";
-import s from "./drop.module.css";
 import { MiniCert } from "./HoloCard";
-import { GiftConfig, mulberry32, RARITIES, rarityOf, SkinId, SKINS, track } from "./model";
+import { formatRub, GiftConfig, track } from "./model";
+import s from "./reel.module.css";
 
-type Filler = { title: string; img?: string; position?: string; rarity: number; cert?: { skin: SkinId; nominal: number } };
+// Only show ways to spend the gift. The one certificate on the strip is the real one.
+const ZONES = [
+    ["hall", "Общий зал"],
+    ["ps5", "PlayStation 5"],
+    ["duo", "Duo"],
+    ["sim", "Симрейсинг"],
+    ["solo", "Solo"],
+    ["bootcamp", "Bootcamp"],
+    ["bar", "Бар"],
+    ["night", "Ночная игра"],
+] as const;
 
-const Z = (id: string) => `/certificate-drop/zones/${id}.webp`;
-const FILLERS: Filler[] = [
-    { title: "1 час в общем зале", img: Z("hall"), rarity: 0 },
-    { title: "Напиток из бара", img: Z("bar"), rarity: 0 },
-    { title: "Любимый снек", img: "/certificate-drop/prizes/snacks.webp", position: "50% 40%", rarity: 0 },
-    { title: "PS5 на двоих, 2 часа", img: "/certificate-drop/prizes/gamepads.webp", position: "58% 50%", rarity: 1 },
-    { title: "Ночной пакет", img: Z("night"), rarity: 1 },
-    { title: "Duo-зал на вечер", img: Z("duo"), rarity: 2 },
-    { title: "Solo-комната, 3 часа", img: Z("solo"), rarity: 2 },
-    { title: "Автосимулятор, 1 час", img: Z("sim"), rarity: 3 },
-    { title: "Bootcamp на команду", img: Z("bootcamp"), rarity: 3 },
+const START = 9;
+const GIFT = START + 24;
+const STRIP = Array.from({ length: GIFT + START + 1 }, (_, index) => ZONES[index % ZONES.length]);
+
+// The track itself is exactly one slot wide and anchored at 50% of the window.
+// Percent translations follow the live slot size even when a phone is rotated.
+const position = (index: number) => `translate3d(${-100 * (index + 0.5)}%, 0, 0)`;
+const ROLL: Keyframe[] = [
+    { offset: 0, transform: position(START), easing: "cubic-bezier(.45,0,.78,.47)" },
+    { offset: 0.13, transform: position(START + 3), easing: "cubic-bezier(.28,.45,.62,.84)" },
+    { offset: 0.64, transform: position(GIFT - 2.6), easing: "cubic-bezier(.32,.54,.64,.83)" },
+    { offset: 0.87, transform: position(GIFT - 0.48), easing: "cubic-bezier(.38,.24,.52,1)" },
+    { offset: 0.965, transform: position(GIFT + 0.035), easing: "ease-out" },
+    { offset: 1, transform: position(GIFT) },
 ];
-const LENGTH = 48;
-const WIN = 40;
-
-function buildStrip(seed: number): Filler[] {
-    const r = mulberry32(seed);
-    const strip: Filler[] = [];
-    let pool: Filler[] = [];
-    while (strip.length < LENGTH) {
-        if (!pool.length) {
-            const skin = SKINS[Math.floor(r() * SKINS.length)].id;
-            const nominal = [1000, 1500, 2000][Math.floor(r() * 3)];
-            pool = [...FILLERS, { title: "Сертификат", rarity: nominal >= 1500 ? 1 : 0, cert: { skin, nominal } }];
-        }
-        // Every tile shows up before any repeats and never next to its last copy; the gift itself sits at WIN.
-        const recent = strip.slice(-4).map((item) => item.title);
-        const fresh = pool.filter((item) => !recent.includes(item.title));
-        const choices = fresh.length ? fresh : pool;
-        const item = choices[Math.floor(r() * choices.length)];
-        strip.push(item);
-        pool.splice(pool.indexOf(item), 1);
-    }
-    return strip;
-}
 
 type Props = {
     cfg: GiftConfig;
-    /** Increment to start a spin from outside (e.g. the hero button). */
     trigger?: number;
     onStart?: () => void;
     onDone: () => void;
     place: string;
     showButton?: boolean;
-    /** Spin as soon as the reel is on screen (recipient view). */
     autoStart?: boolean;
 };
 
 export default function CaseReel({ cfg, trigger = 0, onStart, onDone, place, showButton = true, autoStart = false }: Props) {
     const reduce = useReducedMotion();
-    const viewRef = useRef<HTMLDivElement>(null);
-    const stripRef = useRef<HTMLDivElement>(null);
-    const x = useMotionValue(0);
-    const [seed, setSeed] = useState(73);
-    const [spinning, setSpinning] = useState(false);
-    const [active, setActive] = useState(-1);
-    const items = useMemo(() => buildStrip(seed), [seed]);
-    const geo = useRef({ w: 0, step: 0, item: 0 });
-    const spinsRef = useRef(0);
+    const strip = useRef<HTMLDivElement>(null);
+    const [phase, setPhase] = useState<"idle" | "spinning" | "won">(autoStart ? "spinning" : "idle");
+    const [run, setRun] = useState(autoStart ? 1 : 0);
+    const started = useRef(0);
+    const completed = useRef(0);
+    const previous = useRef({ autoStart, trigger });
+    const callbacks = useRef({ onStart, onDone, place });
 
-    // Highlight whichever slot is under the marker.
+    // A rerender of the dialog should neither rewind the reel nor use a stale callback.
     useEffect(() => {
-        return x.on("change", (v) => {
-            const { w, step } = geo.current;
-            if (!step) return;
-            const idx = Math.floor((w / 2 - v) / step);
-            setActive((prev) => (prev === idx ? prev : idx));
-        });
-    }, [x]);
+        callbacks.current = { onStart, onDone, place };
+    }, [onStart, onDone, place]);
 
-    const spin = useCallback(async () => {
-        if (spinning || !viewRef.current || !stripRef.current) return;
-        const first = stripRef.current.children[0] as HTMLElement | undefined;
-        const second = stripRef.current.children[1] as HTMLElement | undefined;
-        if (!first || !second) return;
+    const replay = useCallback(() => {
+        setRun((n) => n + 1);
+        setPhase("spinning");
+    }, []);
 
-        spinsRef.current += 1;
-        setSpinning(true);
-        onStart?.();
-        track("cert_drop_case_open", { place, spin: spinsRef.current });
-
-        const w = viewRef.current.clientWidth;
-        const item = first.offsetWidth;
-        const step = second.offsetLeft - first.offsetLeft;
-        geo.current = { w, step, item };
-
-        x.set(0);
-        const r = mulberry32(Date.now() & 0xffff);
-        const jitter = (r() - 0.5) * item * 0.7;
-        const target = -(WIN * step + item / 2 - w / 2) + jitter;
-
-        await animate(x, target, reduce ? { duration: 0.9, ease: "easeOut" } : { duration: 5.4, ease: [0.1, 0.72, 0.12, 1] });
-        await new Promise((res) => setTimeout(res, reduce ? 100 : 450));
-        setSpinning(false);
-        onDone();
-    }, [spinning, onStart, onDone, place, reduce, x]);
-
-    // External trigger: reshuffle the strip, then spin once it has rendered.
-    const lastTrigger = useRef(trigger);
     useEffect(() => {
-        if (trigger === lastTrigger.current) return;
-        lastTrigger.current = trigger;
-        setSeed((v) => v + 1);
-        const id = window.setTimeout(() => spin(), 60);
+        if (trigger !== previous.current.trigger || (autoStart && !previous.current.autoStart)) replay();
+        previous.current = { autoStart, trigger };
+    }, [autoStart, trigger, replay]);
+
+    useEffect(() => {
+        if (phase !== "spinning") return;
+        if (started.current !== run) {
+            started.current = run;
+            callbacks.current.onStart?.();
+            track("cert_drop_case_open", { place: callbacks.current.place, spin: run });
+        }
+
+        const el = strip.current;
+        if (reduce || !el?.animate) {
+            setPhase("won");
+            return;
+        }
+
+        const roll = el.animate(ROLL, { duration: 3660, fill: "forwards" });
+        roll.onfinish = () => setPhase("won");
+        return () => {
+            roll.onfinish = null;
+            roll.cancel();
+        };
+    }, [phase, run, reduce]);
+
+    useEffect(() => {
+        if (phase !== "won" || completed.current === run) return;
+        const id = window.setTimeout(() => {
+            completed.current = run;
+            callbacks.current.onDone();
+        }, reduce ? 0 : 660);
         return () => window.clearTimeout(id);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [trigger]);
+    }, [phase, run, reduce]);
 
-    useEffect(() => {
-        if (!autoStart) return;
-        const id = window.setTimeout(() => spin(), 300);
-        return () => window.clearTimeout(id);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [autoStart]);
-
-    const onButton = () => {
-        setSeed((v) => v + 1);
-        window.setTimeout(() => spin(), 40);
-    };
-
+    const spinning = phase === "spinning";
     return (
-        <div className={`relative ${place === "demo" ? s.reelDemo : ""}`}>
-            <div ref={viewRef} className={s.reel}>
-                <span className={s.marker} aria-hidden />
-                <motion.div ref={stripRef} className={s.reelStrip} style={{ x }} aria-hidden>
-                    {items.map((it, i) => {
-                        const isWin = i === WIN;
-                        const rc = isWin ? rarityOf(cfg.nominal).color : RARITIES[it.rarity].color;
-                        return (
-                            <div
-                                key={`${seed}-${i}`}
-                                className={`${s.reelItem} ${!isWin && !it.cert ? s.reelPrize : ""} ${active === i ? s.reelItemActive : ""}`}
-                                style={{ "--rc": rc } as React.CSSProperties}
-                            >
-                                {isWin ? (
-                                    <MiniCert skin={cfg.skin} image={cfg.image} nominal={cfg.nominal} className={`${s.reelCert} h-full w-full`} />
-                                ) : it.cert ? (
-                                    <MiniCert skin={it.cert.skin} nominal={it.cert.nominal} className={`${s.reelCert} h-full w-full`} />
-                                ) : (
-                                    <>
-                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img src={it.img} alt="" loading="lazy" decoding="async" className={s.reelImg} style={{ objectPosition: it.position }} />
-                                        <span className={s.reelLabel}>{it.title}</span>
-                                    </>
-                                )}
-                                <span className={s.reelBar} />
-                            </div>
-                        );
-                    })}
-                </motion.div>
+        <div className={s.root} data-reel-state={phase}>
+            <div className={s.window} aria-hidden>
+                <div ref={strip} className={s.strip} style={{ transform: position(phase === "won" ? GIFT : START) }}>
+                    {STRIP.map(([id, title], index) => (
+                        <div key={index} className={s.slot}>
+                            {index === GIFT ? (
+                                <div className={s.gift} data-reel-winner="true">
+                                    <MiniCert skin={cfg.skin} image={cfg.image} nominal={cfg.nominal} effect={cfg.effect} className={s.cert} />
+                                </div>
+                            ) : (
+                                <div className={s.zone}>
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img src={`/certificate-drop/zones/${id}.webp`} alt="" decoding="async" />
+                                    <span>{title}</span>
+                                </div>
+                            )}
+                        </div>
+                    ))}
+                </div>
+                <div className={s.focus} />
+                {phase === "won" && !reduce && (
+                    <div className={s.finish}>
+                        {Array.from({ length: 20 }, (_, i) => (
+                            <i key={i} style={{
+                                "--turn": `${(i % 2 ? 0 : 180) + (i % 5 - 2) * 18}deg`,
+                                "--reach": `${64 + (i * 43) % 106}px`,
+                                top: `${16 + (i * 19) % 68}%`,
+                                animationDelay: `${(i * 17) % 100}ms`,
+                            } as React.CSSProperties} />
+                        ))}
+                    </div>
+                )}
             </div>
 
             {showButton && (
-                <div className="mt-6 flex justify-center px-4">
-                    <button
-                        type="button"
-                        onClick={onButton}
-                        disabled={spinning}
-                        className="inline-flex h-12 w-full max-w-[420px] items-center justify-center gap-2 rounded-[10px] bg-[#eef0f5] px-8 font-inter text-[15px] font-semibold text-[#0b0d14] transition-[background-color,transform] duration-150 hover:bg-white active:scale-[0.98] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0d14] sm:w-auto"
-                    >
-                        <Package className="h-4 w-4" aria-hidden />
-                        {spinning ? "Крутим…" : "Открыть кейс"}
-                    </button>
-                </div>
+                <button type="button" onClick={replay} disabled={spinning} className={s.open}>
+                    <Package size={20} aria-hidden />
+                    {spinning ? "Открываем…" : phase === "won" ? "Открыть ещё раз" : "Открыть кейс"}
+                </button>
             )}
-            <p className="sr-only" aria-live="polite">
-                {spinning ? "Кейс открывается" : ""}
+            <p className="sr-only" role="status">
+                {spinning ? "Открываем подарок" : phase === "won" ? `Сертификат на ${formatRub(cfg.nominal)}` : ""}
             </p>
         </div>
     );

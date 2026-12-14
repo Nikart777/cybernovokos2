@@ -25,7 +25,7 @@ const CLEAN_PARAM = [
     "utm_source&utm_medium&utm_campaign&utm_content&utm_term",
     "yclid&ysclid&gclid&fbclid&ge&_ym_status-check&_ym_lang",
     // Настройки конструктора подарочного сертификата: страница та же, меняется только картинка.
-    "to&from&n&skin&img&occ&oc&msg&gift&test /certificate",
+    "to&from&n&skin&fx&draft&img&occ&oc&msg&gift&test /certificate",
 ];
 
 function group(userAgent: string, lines: string[]) {

@@ -2,11 +2,25 @@
 // how it is encoded into links, and how a nominal maps to club time.
 // Shared by the client page and the order/payment API routes.
 
-export type PresetSkinId = "holo" | "neon" | "carbon" | "pixel" | "midnight" | "gold" | "glitch" | "ice" | "lava";
+export type PresetSkinId = "silk" | "comic" | "glass" | "holo" | "neon" | "carbon" | "pixel" | "midnight" | "gold" | "glitch" | "ice" | "lava";
 export type SkinId = PresetSkinId | "photo";
 export type OccasionId = "bday" | "just" | "custom";
 
+export const CARD_EFFECTS = [
+    { id: "bolt", name: "Молнии", min: 2000, color: "#54e2ff", hint: "Неоновые разряды по краям карты" },
+    { id: "fireworks", name: "Салют", min: 3000, color: "#d791ff", hint: "Вспышки и праздничный салют" },
+    { id: "hearts", name: "Сердечки", min: 4000, color: "#ff618e", hint: "Сердечки на карте и при открытии" },
+    { id: "crown", name: "Корона", min: 7000, color: "#ffce62", hint: "Золотая корона и дождь из искр" },
+] as const;
+export type EffectId = typeof CARD_EFFECTS[number]["id"];
+
+// Recheck eligibility on both saved links and incoming orders. A design
+// choice must never implicitly increase the amount being paid.
+export const cardEffect = (value: unknown, nominal: number) =>
+    CARD_EFFECTS.find(item => item.id === value && item.min <= nominal);
+
 export interface GiftConfig {
+    effect?: EffectId;
     to: string;
     from: string;
     nominal: number;
@@ -38,15 +52,17 @@ export const OCCASION_MAX = 40;
 export const MESSAGE_MAX = 110;
 export const NOMINAL_MIN = 1000;
 export const NOMINAL_MAX = 20000;
-export const NOMINAL_STEP = 500;
-export const NOMINAL_PRESETS = [1000, 2000, 3000, 5000, 10000];
+/** Any whole-rouble amount; the slider moves in hundreds (NOMINAL_SLIDER_STEP). */
+export const NOMINAL_STEP = 1;
+export const NOMINAL_SLIDER_STEP = 100;
+export const NOMINAL_PRESETS = [1000, 2000, 3000, 4000, 5000, 7000];
 
 export const DEFAULT_CONFIG: GiftConfig = {
     to: "",
     from: "",
     nominal: 3000,
-    skin: "holo",
-    occasion: "bday",
+    skin: "glass",
+    occasion: "just",
     occasionText: "",
     message: "",
     image: "",
@@ -72,11 +88,11 @@ export interface Rarity {
 }
 
 export const RARITIES: Rarity[] = [
-    { id: "milspec", name: "Армейское", color: "#4B69FF", min: 0 },
-    { id: "restricted", name: "Запрещённое", color: "#8847FF", min: 1500 },
-    { id: "classified", name: "Засекреченное", color: "#D32CE6", min: 3000 },
-    { id: "covert", name: "Тайное", color: "#EB4B4B", min: 5000 },
-    { id: "gold", name: "Крайне редкое", color: "#E4AE39", min: 10000 },
+    { id: "milspec", name: "Базовый", color: "#4B69FF", min: 0 },
+    { id: "restricted", name: "Редкий", color: "#8847FF", min: 1500 },
+    { id: "classified", name: "Эпический", color: "#D32CE6", min: 3000 },
+    { id: "covert", name: "Легендарный", color: "#EB4B4B", min: 5000 },
+    { id: "gold", name: "Мифический", color: "#E4AE39", min: 10000 },
 ];
 
 export function rarityOf(nominal: number): Rarity {
@@ -92,6 +108,9 @@ export function nextRarity(nominal: number): Rarity | null {
 /* ── Skins ───────────────────────────────────────────────────────────── */
 
 export const SKINS: { id: PresetSkinId; name: string; hint: string }[] = [
+    { id: "glass", name: "CyberX", hint: "Фирменная карта клуба" },
+    { id: "silk", name: "Шёлк", hint: "Алая лента на тёмном фоне" },
+    { id: "comic", name: "Комикс", hint: "Клавиша X и вспышка" },
     { id: "holo", name: "Голограмма", hint: "Переливается при наклоне" },
     { id: "neon", name: "Неон", hint: "Как зал клуба ночью" },
     { id: "carbon", name: "Карбон", hint: "Для фанатов гонок" },
@@ -135,16 +154,15 @@ export function occasionLine(cfg: Pick<GiftConfig, "occasion" | "occasionText" |
     }
 }
 
-export const WISH_PRESETS = [
-    "Пусть каждая катка будет победной",
-    "Целая ночь без дедлайнов, только ты и игра",
-    "Зови друзей и разнесите всех",
-    "Газ в пол на автосимуляторе",
-];
+export { WISH_PRESETS } from "./wishes";
 
 /* ── FAQ (shown on the page and in the FAQPage schema) ───────────── */
 
 export const FAQ = [
+    {
+        q: "Что получит человек, которому я дарю сертификат?",
+        a: "Вручите подарок по ссылке или по электронной почте. Получатель открывает анимированный кейс, видит ваше поздравление, номинал и код. Весь номинал поступит на игровой баланс после активации. Игру, дату визита и зону можно выбрать позже.",
+    },
     {
         q: "Что подарить мужчине, у которого всё есть?",
         a: "Впечатление вместо очередной вещи. Сертификат в компьютерный клуб CyberX Новокосино человек потратит сам: на игровой ПК в общем зале, Solo-комнату, PS5, автосимулятор или бар. Номинал любой от 1 000 ₽, дизайн собирается прямо на этой странице.",
@@ -155,11 +173,19 @@ export const FAQ = [
     },
     {
         q: "Сколько стоит подарочный сертификат в компьютерный клуб?",
-        a: "Номинал выбираете сами: от 1 000 до 20 000 ₽ с шагом 500 ₽. Вся сумма зачисляется на баланс в клубе. Если нужна другая сумма, напишите нам.",
+        a: "Номинал выбираете сами: от 1 000 до 20 000 ₽ в целых рублях. Вся сумма зачисляется на баланс в клубе. Если нужно больше, напишите нам.",
+    },
+    {
+        q: "Как добавить сердечки или салют на сертификат?",
+        a: "Выберите украшение на шаге «Эффекты». От 2 000 ₽ доступны молнии, от 3 000 ₽ — салют, от 4 000 ₽ — сердечки, от 7 000 ₽ — золотая корона. Любое украшение можно совместить со своей фотографией. Весь номинал останется на игровом балансе.",
+    },
+    {
+        q: "Можно отправить сертификат на почту получателю?",
+        a: "Да. После оплаты на странице заказа нажмите «Отправить на почту». Проверьте адрес и посмотрите письмо перед отправкой. В нём будет ссылка на кейс без суммы и промокода. Чек и код придут отдельно на вашу почту.",
     },
     {
         q: "Сколько действует сертификат?",
-        a: "Год со дня покупки. Промокод попадает в систему клуба сразу после оплаты.",
+        a: "Год со дня покупки. Промокод вы увидите после оплаты. Администратор отдельно добавит его в систему клуба. Если планируете прийти сразу, уточните у администратора, что код уже доступен.",
     },
     {
         q: "Можно тратить частями?",
@@ -171,7 +197,7 @@ export const FAQ = [
     },
     {
         q: "Можно подарить подростку?",
-        a: "Да. До 18 лет без родителей можно приходить с 9:00 до 22:00, после 22:00 — со взрослым. Младше 16 лет — только вместе со взрослым.",
+        a: "Да. До 16 лет приходите вместе со взрослым. В 16–17 лет можно играть самостоятельно с 09:00 до 22:00. Ночью несовершеннолетним нужен родитель или законный представитель.",
     },
     {
         q: "На что можно потратить сертификат?",
@@ -187,11 +213,11 @@ export const FAQ = [
     },
     {
         q: "Подойдёт как подарок на Новый год или 23 Февраля?",
-        a: "Да. Сертификат электронный: промокод и ссылка приходят сразу после оплаты, так что его можно купить в последний момент, хоть 31 декабря. А прийти в клуб можно в любое время: он работает круглосуточно.",
+        a: "Да. Сертификат электронный. Можно купить заранее, сохранить ссылку у себя и отправить её утром в праздник. Клуб работает круглосуточно.",
     },
     {
         q: "Как активировать сертификат?",
-        a: "Два способа. Онлайн: скачать приложение CyberX, найти клуб CyberX Новокосино, зарегистрироваться по номеру телефона и ввести промокод, после чего баланс можно тратить на онлайн-бронирование. Или лично: прийти в клуб, сесть за любой компьютер, зарегистрироваться и ввести промокод.",
+        a: "Когда администратор добавит код, откройте приложение CyberX, выберите CyberX Новокосино, войдите по номеру телефона и введите промокод. Его также можно ввести в личном кабинете за компьютером в клубе.",
     },
     {
         q: "Можно потратить на снеки и напитки?",
@@ -325,10 +351,13 @@ export function normalizeConfig(raw: Record<string, unknown>): GiftConfig {
     if (!SKIN_IDS.includes(skin) || (skin === "photo" && !IMAGE_ID_RE.test(image))) skin = DEFAULT_CONFIG.skin;
     const occ = (one("occ") ?? one("occasion")) as OccasionId;
     const n = one("n") ?? one("nominal");
+    const nominal = n !== undefined && n !== "" ? clampNominal(Number(n)) : DEFAULT_CONFIG.nominal;
+    const effect = cardEffect(one("fx") ?? one("effect"), nominal);
     return {
         to: clean(one("to"), NAME_MAX),
         from: clean(one("from"), NAME_MAX),
-        nominal: n !== undefined && n !== "" ? clampNominal(Number(n)) : DEFAULT_CONFIG.nominal,
+        nominal,
+        ...(effect ? { effect: effect.id } : {}),
         skin,
         occasion: OCC_IDS.includes(occ) ? occ : DEFAULT_CONFIG.occasion,
         occasionText: clean(one("oc") ?? one("occasionText"), OCCASION_MAX),
@@ -345,6 +374,7 @@ export function configToQuery(cfg: GiftConfig, extra: Record<string, string> = {
     if (cfg.from.trim()) q.set("from", cfg.from.trim());
     q.set("n", String(cfg.nominal));
     q.set("skin", cfg.skin);
+    if (cfg.effect && cardEffect(cfg.effect, cfg.nominal)) q.set("fx", cfg.effect);
     if (cfg.skin === "photo" && cfg.image) q.set("img", cfg.image);
     q.set("occ", cfg.occasion);
     if (cfg.occasion === "custom" && cfg.occasionText.trim()) q.set("oc", cfg.occasionText.trim());

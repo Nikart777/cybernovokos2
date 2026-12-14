@@ -1,11 +1,14 @@
 import Link from "next/link";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { ArrowRight } from "lucide-react";
 import GiftReveal from "@/components/certificate-drop/GiftReveal";
-import { PAGE_PATH } from "@/components/certificate-drop/model";
+import { GiftHeader } from "@/components/certificate-drop/DropFooter";
+import { PAGE_PATH, PHONE, PHONE_HUMAN } from "@/components/certificate-drop/model";
 import { loadRates } from "@/lib/gift-drop/rates";
 import { readOrder, UUID_RE } from "@/lib/gift-drop/store";
 
 export const dynamic = "force-dynamic";
+export const viewport: Viewport = { themeColor: "#07070a", width: "device-width", initialScale: 1, maximumScale: 5 };
 
 function load(id: string) {
     if (!UUID_RE.test(id)) return null;
@@ -21,8 +24,9 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     return {
         title,
         description,
+        referrer: "no-referrer",
         robots: { index: false, follow: false },
-        openGraph: { title, description, images: [{ url: "/certificates.webp", alt: "Подарочный сертификат CyberX" }] },
+        openGraph: { title, description, images: [{ url: "/certificate-drop/cover.jpg", width: 1200, height: 630, alt: "Подарочный сертификат CyberX Новокосино" }] },
     };
 }
 
@@ -30,15 +34,21 @@ export default async function GiftPage({ params }: { params: { id: string } }) {
     const o = load(params.id);
     if (!o) {
         return (
-            <main className="flex min-h-[100svh] flex-col items-center justify-center bg-[#0b0d14] px-6 text-center text-white">
-                <h1 className="font-tactic text-[2rem] font-black leading-tight">Подарок пока недоступен</h1>
-                <p className="mt-4 max-w-[44ch] font-inter text-[16px] text-[#a3a9b8]">
-                    Ссылка неверная или сертификат ещё не оплачен. Попросите отправителя проверить ссылку.
-                </p>
-                <Link href={PAGE_PATH} className="mt-8 font-inter font-semibold underline underline-offset-4">
-                    Собрать свой сертификат
-                </Link>
-            </main>
+            <div className="min-h-[100svh] bg-[#07070a] font-inter text-white">
+                <GiftHeader />
+                <main className="mx-auto flex min-h-[78svh] max-w-[760px] flex-col items-center justify-center px-5 py-12 text-center">
+                    <h1 className="text-balance font-tactic text-[clamp(1.55rem,7.5vw,3.5rem)] font-black uppercase italic leading-[1.04] tracking-[-0.025em]">Подарок пока недоступен</h1>
+                    <p className="mt-5 max-w-[42ch] text-pretty text-lg leading-snug text-[#d3d3de]">
+                        Проверьте, что ссылка скопирована целиком. Если она не открывается, попросите отправителя проверить оплату и прислать ссылку ещё раз.
+                    </p>
+                    <a href={`tel:${PHONE}`} className="mt-8 inline-flex min-h-14 flex-wrap items-center justify-center gap-2 rounded-xl bg-[#FF2E63] px-4 py-3 font-bold text-[#07070a] hover:bg-[#ff5981]">
+                        Позвонить в клуб <span className="whitespace-nowrap">{PHONE_HUMAN}</span>
+                    </a>
+                    <Link href={PAGE_PATH} className="mt-3 inline-flex min-h-11 items-center gap-2 text-base font-medium text-[#00F0FF] hover:underline">
+                        Собрать свой сертификат <ArrowRight size={17} aria-hidden />
+                    </Link>
+                </main>
+            </div>
         );
     }
     return <GiftReveal cfg={o.cfg} rates={await loadRates()} code={o.code!} />;

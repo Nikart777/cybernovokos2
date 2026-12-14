@@ -1,20 +1,19 @@
-import type { Metadata } from "next";
-import Header from "@/components/Header";
+import type { Metadata, Viewport } from "next";
 import SchemaMarkup from "@/components/SchemaMarkup";
-import DropFooter from "@/components/certificate-drop/DropFooter";
 import CertificateDrop from "@/components/certificate-drop/CertificateDrop";
 import { configFromParams, FAQ, NOMINAL_MAX, NOMINAL_MIN, SITE_URL } from "@/components/certificate-drop/model";
 import { loadRates } from "@/lib/gift-drop/rates";
 import { ORG_NAME, ORG_REF } from "@/lib/organization";
 
+export const viewport: Viewport = { themeColor: "#07070a", width: "device-width", initialScale: 1, maximumScale: 5 };
+
 type SearchParams = Record<string, string | string[] | undefined>;
 
 const URL = `${SITE_URL}/certificate`;
 // The page ranks for «подарочный сертификат в компьютерный клуб», so that phrase leads the title.
-// «Необычный подарок» SERPs belong to gift aggregators: those words stay in the description and on the page.
 const TITLE = "Подарочный сертификат в компьютерный клуб в Москве";
 const DESCRIPTION =
-    "Подарочный сертификат в компьютерный клуб CyberX Новокосино от 1 000 ₽: необычный подарок геймеру. ПК, PS5, автосимулятор и бар. Оплата онлайн, промокод сразу.";
+    "Необычный подарок геймеру от 1 000 ₽ в Москве. Игровые ПК, отдельные комнаты, автосимуляторы, PS5 и бар в CyberX у метро Новокосино. Добавьте фото и пожелание.";
 
 export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
     // ?gift=1 is the recipient preview of someone's design: never indexed.
@@ -26,15 +25,17 @@ export async function generateMetadata({ searchParams }: { searchParams: SearchP
             title,
             description,
             robots: { index: false, follow: false },
+            referrer: "no-referrer",
             alternates: { canonical: URL },
-            openGraph: { title, description, images: [{ url: "/certificates.webp", alt: "Подарочный сертификат CyberX" }] },
+            openGraph: { title, description, images: [{ url: "/certificate-drop/cover.jpg", alt: "Подарочный сертификат CyberX" }] },
         };
     }
     return {
         title: TITLE,
         description: DESCRIPTION,
-        keywords:
-            "подарочный сертификат в компьютерный клуб, сертификат в компьютерный клуб Москва, сертификат в компьютерный клуб Новокосино, сертификат в киберклуб, сертификат в игровой клуб, подарок геймеру, необычный подарок геймеру, сертификат на автосимулятор, сертификат на PS5, CyberX Новокосино",
+        keywords: null,
+        referrer: "no-referrer",
+        ...(["to", "from", "img", "oc", "msg", "test", "draft"].some(key => searchParams[key] !== undefined) ? { robots: { index: false, follow: false } } : {}),
         alternates: { canonical: URL },
         // openGraph и twitter страницы заменяют общие из layout целиком, поэтому type,
         // siteName и locale повторены здесь, а twitter задан свой (раньше брался с главной).
@@ -45,13 +46,13 @@ export async function generateMetadata({ searchParams }: { searchParams: SearchP
             title: "Подарочный сертификат в компьютерный клуб CyberX Новокосино",
             description: DESCRIPTION,
             url: URL,
-            images: [{ url: "/certificates.webp", alt: "Подарочный сертификат CyberX Новокосино" }],
+            images: [{ url: "/certificate-drop/cover.jpg", width: 1200, height: 630, alt: "Подарочный сертификат CyberX Новокосино" }],
         },
         twitter: {
             card: "summary_large_image",
             title: "Подарочный сертификат в компьютерный клуб CyberX Новокосино",
             description: DESCRIPTION,
-            images: ["/certificates.webp"],
+            images: ["/certificate-drop/cover.jpg"],
         },
     };
 }
@@ -66,7 +67,7 @@ const productSchema = {
         "Электронный подарочный сертификат в компьютерный клуб CyberX на Новокосинской улице, 32 (Москва). Действует год со дня покупки и только в этом клубе. Баланс тратится частями на игровые ПК, Solo- и Duo-комнаты, Bootcamp, PS5, автосимулятор и бар клуба. Номинал от 1 000 до 20 000 ₽, промокод приходит сразу после оплаты картой или через СБП.",
     url: URL,
     // Yandex reads image as a plain URL, not ImageObject.
-    image: `${SITE_URL}/certificates.webp`,
+    image: `${SITE_URL}/certificate-drop/cover.jpg`,
     brand: { "@type": "Brand", name: "CyberX" },
     category: "Подарки-впечатления",
     offers: {
@@ -112,13 +113,11 @@ export default async function CertificatePage({ searchParams }: { searchParams: 
     }
 
     return (
-        <div className="bg-[#0b0d14]">
+        <>
             <SchemaMarkup schema={productSchema} />
             <SchemaMarkup schema={breadcrumbSchema} />
             <SchemaMarkup schema={faqSchema} />
-            <Header />
             <CertificateDrop initial={cfg} rates={rates} mode="studio" startAtStudio={searchParams.n !== undefined} />
-            <DropFooter />
-        </div>
+        </>
     );
 }

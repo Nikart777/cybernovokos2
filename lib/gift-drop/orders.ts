@@ -44,7 +44,7 @@ function issueCode(orderId: string) {
 }
 
 /** GIFT_TEST_KEY on the server + /certificate?test=<key> lets the owner pay 1 ₽ to check the live flow. */
-function isTrialKey(value: unknown) {
+export function isTrialKey(value: unknown) {
     const key = process.env.GIFT_TEST_KEY || "";
     if (key.length < 16 || typeof value !== "string") return false;
     const a = Buffer.from(value);
@@ -135,7 +135,7 @@ function validate(o: GiftOrder, p: Payment) {
         throw new AppError("Ответ ЮKassa не соответствует заказу", 502);
 }
 
-/** Paid → code is issued exactly once, then admin + buyer are notified (each retried until it succeeds). */
+/** Persist the code and delivery state under the same cross-worker lock. */
 async function fulfil(id: string) {
     await withOrderLock(id, async () => {
         let o = readOrder(id);
@@ -145,8 +145,17 @@ async function fulfil(id: string) {
         } else if (o.status !== "paid") {
             o = saveOrder({ ...o, status: "paid" });
         }
+        if (o.mode === "mock" || o.test) return;
         if (!o.adminNotified && (await notifyAdmin(o))) o = saveOrder({ ...o, adminNotified: true });
-        if (!o.buyerEmailed && (await emailBuyer(o))) o = saveOrder({ ...o, buyerEmailed: true });
+        if (!o.buyerEmailed && !o.buyerMailUnconfirmed) {
+            // Reserve before SMTP DATA. A lost acknowledgement must not cause another
+            // message every time the page polls or the payment webhook is repeated.
+            o = saveOrder({ ...o, buyerMailUnconfirmed: true });
+            const outcome = await emailBuyer(o);
+            if (outcome !== "unknown") {
+                saveOrder({ ...o, buyerEmailed: outcome === "accepted", buyerMailUnconfirmed: undefined });
+            }
+        }
     });
 }
 
@@ -155,7 +164,7 @@ export async function syncOrder(id: string): Promise<GiftOrder> {
     let o = readOrder(id);
     if (!o) throw new AppError("Заказ не найден", 404);
     if (o.status === "paid") {
-        if (!o.adminNotified || !o.buyerEmailed) await fulfil(id);
+        if (o.mode !== "mock" && !o.test && (!o.adminNotified || (!o.buyerEmailed && !o.buyerMailUnconfirmed))) await fulfil(id);
         return readOrder(id)!;
     }
     if (o.mode !== "yookassa" || !o.providerId || !["pending", "creating"].includes(o.status)) return o;
@@ -192,7 +201,12 @@ export async function mockPay(id: string) {
     return readOrder(id)!;
 }
 
-/** What the order page and the gift page may show. The id itself is the secret. */
+export function recipientEmailState(o: GiftOrder) {
+    if (o.status !== "paid" || !o.code || o.trial || o.test || o.mode !== "yookassa" || o.amount !== o.cfg.nominal) return "unavailable";
+    return o.recipientEmail ?? "available";
+}
+
+/** Sharing the recipient link also shares the order UUID. Do not expose the buyer's full address. */
 export function publicView(o: GiftOrder) {
     const [user, domain] = o.email.split("@");
     return {
@@ -201,8 +215,9 @@ export function publicView(o: GiftOrder) {
         mode: o.mode,
         cfg: o.cfg,
         amount: o.amount,
-        email: `${user.slice(0, 2)}***@${domain}`,
+        email: `${user.length > 2 ? user[0] : ""}***@${domain}`,
         emailed: !!o.buyerEmailed,
+        recipientEmailState: recipientEmailState(o),
         code: o.status === "paid" ? o.code ?? null : null,
         bonus: o.bonus ?? 0,
         giftPath: o.status === "paid" ? giftPath(o.id) : null,

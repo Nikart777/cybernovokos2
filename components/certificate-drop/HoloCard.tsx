@@ -14,7 +14,8 @@ import {
 } from "framer-motion";
 import s from "./drop.module.css";
 import { Lock } from "lucide-react";
-import { CODE_MASK, digitGroups, GiftConfig, imageUrl, occasionLine, rarityOf, SkinId } from "./model";
+import { CardMotif } from "./GiftEffects";
+import { EffectId, cardEffect, CODE_MASK, digitGroups, GiftConfig, imageUrl, occasionLine, rarityOf, SkinId } from "./model";
 
 /* ── Rolling number: each digit is a 0–9 column that slides into place ── */
 
@@ -110,7 +111,11 @@ export default function HoloCard({ cfg, tilt = true, idle = true, className = ""
     // Skin swap happens edge-on, mid-flip, so the new face "turns in".
     const [skin, setSkin] = useState<SkinId>(cfg.skin);
     useEffect(() => {
-        if (cfg.skin === skin) return;
+        if (cfg.skin === skin) {
+            spin.stop();
+            spin.set(0);
+            return;
+        }
         if (reduce) {
             setSkin(cfg.skin);
             return;
@@ -160,13 +165,16 @@ export default function HoloCard({ cfg, tilt = true, idle = true, className = ""
     };
 
     const rarity = rarityOf(cfg.nominal);
+    const effect = cardEffect(cfg.effect, cfg.nominal);
     const from = cfg.from.trim();
+    const compact = occasionLine(cfg).length > 24 || cfg.message.length > 78;
 
     return (
         <div ref={wrapRef} className={`${s.cardWrap} ${className}`} onPointerMove={onMove} onPointerLeave={onLeave}>
             <motion.div
                 className={`${s.card} ${s.skin}`}
                 data-skin={skin}
+                data-compact={compact || undefined}
                 style={
                     {
                         rotateX: srx,
@@ -182,18 +190,14 @@ export default function HoloCard({ cfg, tilt = true, idle = true, className = ""
                 <div className={`${s.layer} ${s.pattern}`} aria-hidden />
                 <div className={`${s.layer} ${s.foil}`} aria-hidden />
 
+                {effect && <CardMotif id={effect.id} />}
                 <div className={s.cardBody}>
                     <div className={s.cardTop}>
                         <div className={s.cardBrand}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src="/logo new.png" alt="CyberX" className={s.cardLogo} />
-                            <span className={s.cardClub}>Компьютерный клуб</span>
-                            <span className={s.cardAddress}>г. Москва, ул. Новокосинская, д. 32</span>
+                            <span className={s.cardClub}>Новокосино</span>
                         </div>
-                        <span className={s.rarityPill}>
-                            <i aria-hidden />
-                            {rarity.name}
-                        </span>
                     </div>
 
                     <div className={s.cardMid}>
@@ -212,16 +216,9 @@ export default function HoloCard({ cfg, tilt = true, idle = true, className = ""
                     </div>
 
                     <div className={s.cardFoot}>
-                        <div className={s.cardValid}>
-                            <span>Действует во всех зонах:</span>
-                            <ul>
-                                <li>ПК, PS5, автосимулятор</li>
-                                <li>снеки и напитки</li>
-                                <li>онлайн-бронирование</li>
-                            </ul>
-                        </div>
+                        <div className={s.cardValid}>Действует<br/>один год</div>
                         <div className={s.cardCode}>
-                            <span>Код активации:</span>
+                            <span>Код активации</span>
                             {code ? (
                                 <b className={s.codeReal}>{code}</b>
                             ) : (
@@ -245,12 +242,14 @@ export default function HoloCard({ cfg, tilt = true, idle = true, className = ""
 
 export function MiniCert({
     skin,
+    effect,
     nominal,
     image,
     className = "",
     label = true,
 }: {
     skin: SkinId;
+    effect?: EffectId;
     nominal?: number;
     image?: string;
     className?: string;
@@ -266,7 +265,7 @@ export function MiniCert({
             <span className={`${s.layer} ${s.skinBg}`} aria-hidden />
             <span className={`${s.layer} ${s.pattern}`} aria-hidden />
             <span className={`${s.layer} ${s.foil}`} aria-hidden />
-            {/* the rarity stripe marks a real item (buy bar, checkout); swatches have no nominal and stay plain */}
+            {effect && <CardMotif id={effect} mini />}
             {!label && nominal ? <span className="absolute inset-x-0 bottom-0 z-[1] h-[3px]" style={{ background: rarity.color }} aria-hidden /> : null}
             {label && nominal ? (
                 <span

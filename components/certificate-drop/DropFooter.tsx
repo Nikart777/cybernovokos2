@@ -1,16 +1,16 @@
 import Link from "next/link";
-import { MapPinned } from "lucide-react";
+import { MapPinned, Send } from "lucide-react";
 import { GOOGLE_MAPS_URL } from "@/lib/googleBusiness";
-import { MAPS_URL } from "./model";
-
-// Slim footer for the certificate pages: address, phone and hours already sit
-// in the final block above, so only brand, a short nav, socials and maps remain.
+import { CLUB_ADDRESS, MAPS_URL, PAGE_PATH, PHONE, PHONE_HUMAN, telegramHelpUrl } from "./model";
+import css from "./gift.module.css";
 
 const NAV = [
     { name: "Главная", href: "/" },
+    { name: "Сертификаты", href: PAGE_PATH },
     { name: "Игровые зоны", href: "/#zones" },
     { name: "Цены", href: "/prices" },
     { name: "Автосимуляторы", href: "/simracing" },
+    { name: "Контакты", href: "/contacts" },
 ];
 
 const MAPS = [
@@ -38,71 +38,96 @@ function TikTokIcon() {
 const SOCIALS = [
     { name: "Telegram-канал", href: "https://t.me/CyberXNovokos", icon: <TelegramIcon /> },
     { name: "Чат в Telegram", href: "https://t.me/cyberxn32", icon: <TelegramIcon /> },
-    { name: "ВКонтакте", href: "https://vk.com/club224403383", icon: <span className="font-inter text-[13px] font-semibold">VK</span> },
+    { name: "ВКонтакте", href: "https://vk.com/club224403383", icon: <span className="font-inter text-[13px] font-extrabold">VK</span> },
     { name: "TikTok", href: "https://www.tiktok.com/@cyberxnovokosino", icon: <TikTokIcon /> },
 ];
 
-const iconBtn =
-    "grid h-11 w-11 place-items-center rounded-[10px] border border-white/10 bg-white/[0.03] text-[#a3a9b8] transition-colors hover:bg-white/[0.06] hover:text-[#eef0f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white";
+export function GiftHeader() {
+    return (
+        <header className={`${css.page} relative z-[3]`}>
+            <div className={css.wrap}>
+                <div className={css.header}>
+                    <Link href="/" aria-label="На главную CyberX Новокосино">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src="/logo new.png" alt="CyberX Community" className={`${css.logo} !filter-none`} />
+                    </Link>
+                    <nav aria-label="Клуб">
+                        <Link href={PAGE_PATH}>Сертификаты</Link>
+                        <Link href="/prices">Цены</Link>
+                        <Link href="/contacts">Контакты</Link>
+                    </nav>
+                    <a className={css.chat} href={telegramHelpUrl()} target="_blank" rel="noopener noreferrer">
+                        <Send size={16} aria-hidden /> Написать в клуб
+                    </a>
+                </div>
+            </div>
+        </header>
+    );
+}
 
 export default function DropFooter() {
     return (
-        <footer className="relative border-t border-white/[0.07] bg-[#07080d] font-inter">
-            <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.2fr_1fr_1.2fr] md:gap-8 lg:py-14">
-                <div>
-                    <Link href="/" className="inline-block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src="/logo new.png" alt="CyberX" className="h-7 w-auto" />
-                    </Link>
-                    <p className="mt-4 max-w-[34ch] text-[14px] leading-relaxed text-[#7a8296]">
-                        Компьютерный клуб в Новокосино: игровые ПК, PS5, автосимуляторы и бар.
-                    </p>
+        <footer className={`${css.page} ${css.club} relative border-t border-white/20`}>
+            <div className={css.wrap}>
+                <div className="grid gap-8 md:grid-cols-2 md:gap-12">
+                    <div>
+                        <span className="text-[13px] font-semibold uppercase tracking-[0.07em] text-[#00F0FF]">Круглосуточно</span>
+                        <h2 className="mt-4 text-balance font-tactic text-[clamp(1.6rem,6.5vw,2.7rem)] font-black uppercase italic leading-[1.05] tracking-[-0.025em] md:text-[clamp(1.65rem,3.8vw,2.7rem)]">CyberX Новокосино</h2>
+                        <p>
+                            {CLUB_ADDRESS}, второй этаж.<br />
+                            Вход рядом с DNS у метро Новокосино.
+                        </p>
+                        <a href={`tel:${PHONE}`} className="mt-4 inline-flex min-h-11 items-center text-xl font-bold text-[#ff5981] hover:underline">
+                            {PHONE_HUMAN}
+                        </a>
+                    </div>
+                    <div className="self-end space-y-6">
+                        <div>
+                            <h3 className="sr-only">Мы на картах</h3>
+                            <div className="flex flex-wrap gap-2">
+                                {MAPS.map((m) => (
+                                    <a
+                                        key={m.name}
+                                        href={m.href}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/35 px-3 text-sm font-medium hover:border-[#00F0FF] hover:text-[#00F0FF]"
+                                    >
+                                        <MapPinned size={16} aria-hidden />
+                                        {m.name}
+                                    </a>
+                                ))}
+                            </div>
+                        </div>
+                        <div>
+                            <h3 className="sr-only">Мы в соцсетях</h3>
+                            <div className="flex flex-wrap gap-2">
+                                {SOCIALS.map((x) => (
+                                    <a
+                                        key={x.name}
+                                        href={x.href}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        aria-label={x.name}
+                                        title={x.name}
+                                        className="grid h-11 w-11 place-items-center rounded-xl border border-white/35 text-white hover:border-[#ff5981] hover:text-[#ff5981]"
+                                    >
+                                        {x.icon}
+                                    </a>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <nav aria-label="Навигация по сайту">
-                    <ul className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-1">
-                        {NAV.map((l) => (
-                            <li key={l.href}>
-                                <Link href={l.href} className="text-[15px] text-[#a3a9b8] transition-colors hover:text-[#eef0f5]">
-                                    {l.name}
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
+                    {NAV.map((item) => <Link key={item.href} href={item.href}>{item.name}</Link>)}
+                    <Link href="/legal/rules">Правила клуба</Link>
+                    <Link href="/legal/offer">Оферта</Link>
+                    <Link href="/legal/privacy">Конфиденциальность</Link>
+                    <span className="text-[#b5b5c3]">© {new Date().getFullYear()} CyberX Новокосино</span>
                 </nav>
-
-                <div className="space-y-6">
-                    <div>
-                        <p className="mb-3 text-[13px] text-[#7a8296]">Мы в соцсетях</p>
-                        <div className="flex flex-wrap gap-2">
-                            {SOCIALS.map((x) => (
-                                <a key={x.name} href={x.href} target="_blank" rel="noopener noreferrer" aria-label={x.name} title={x.name} className={iconBtn}>
-                                    {x.icon}
-                                </a>
-                            ))}
-                        </div>
-                    </div>
-                    <div>
-                        <p className="mb-3 text-[13px] text-[#7a8296]">Мы на картах</p>
-                        <div className="flex flex-wrap gap-2">
-                            {MAPS.map((m) => (
-                                <a
-                                    key={m.name}
-                                    href={m.href}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-white/10 bg-white/[0.03] px-4 text-[14px] font-medium text-[#a3a9b8] transition-colors hover:bg-white/[0.06] hover:text-[#eef0f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                                >
-                                    <MapPinned className="h-4 w-4 text-[#7a8296]" aria-hidden />
-                                    {m.name}
-                                </a>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div className="border-t border-white/[0.05]">
-                <p className="mx-auto max-w-[1280px] px-4 py-5 text-[12px] text-[#7a8296] sm:px-6">© 2026 CyberX Новокосино</p>
+                <Link href="/" className={`${css.wordmark} !text-white`} aria-label="На главную CyberX">CYBER<span className="text-[#FF2E63]">X</span></Link>
             </div>
         </footer>
     );

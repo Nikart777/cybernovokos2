@@ -1,18 +1,25 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { CreditCard, ExternalLink, Loader2, Mail, RotateCcw, Send } from "lucide-react";
+import { Check, CreditCard, ExternalLink, Loader2, Mail, RotateCcw, Send } from "lucide-react";
 import s from "./drop.module.css";
 import HoloCard from "./HoloCard";
 import { CodeBox } from "./GiftReveal";
 import ActivationGuide from "./ActivationGuide";
+import RecipientEmail from "./RecipientEmail";
+import mailStyles from "./recipient-email.module.css";
 import { Burst, CONFETTI, CopyLink } from "./ui";
-import { configToQuery, digitGroups, PAGE_PATH, rarityOf, SITE_URL, telegramHelpUrl, track } from "./model";
+import { configToQuery, formatRub, PAGE_PATH, PHONE, PHONE_HUMAN, rarityOf, SITE_URL, telegramHelpUrl, track } from "./model";
 import type { PublicOrder } from "@/lib/gift-drop/orders";
 
 const POLL_MS = 2500;
-const POLL_LIMIT = 72; // ~3 minutes, then the buyer can refresh by hand
+const POLL_WINDOW_MS = 3 * 60_000;
+const heading = `${s.display} mt-4 text-balance text-[clamp(1.55rem,7.1vw,2.4rem)] font-black uppercase italic leading-[1.05] md:text-[clamp(1.85rem,3.8vw,3rem)] text-white`;
+const summary = "mt-4 text-pretty text-[17px] leading-snug tracking-[-0.02em] text-[#d3d3de]";
+const action = "inline-flex min-h-14 items-center justify-center gap-2 rounded-full px-5 py-3 text-[16px] font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
+const secondary = `${action} bg-white/[0.08] hover:bg-white/[0.14] hover:text-[#00F0FF]`;
+const plainLink = "inline-flex min-h-11 items-center gap-2 text-[15px] font-medium text-[#00F0FF] underline underline-offset-4 hover:text-white";
 
 export default function OrderView({ initial, mock }: { initial: PublicOrder; mock: boolean }) {
     const reduce = useReducedMotion();
@@ -21,34 +28,65 @@ export default function OrderView({ initial, mock }: { initial: PublicOrder; moc
     const [busy, setBusy] = useState(false);
     const [origin, setOrigin] = useState(SITE_URL);
     useEffect(() => setOrigin(window.location.origin), []);
-    const polls = useRef(0);
+    const [paused, setPaused] = useState(false);
+    const tracked = useRef(false);
     const rarity = rarityOf(order.amount);
     const paid = order.status === "paid" && !!order.code;
 
-    const refresh = useCallback(async () => {
-        const res = await fetch(`/api/gift/order/${order.id}`, { cache: "no-store" }).catch(() => null);
-        if (!res?.ok) return;
-        const next: PublicOrder = await res.json();
-        setOrder((prev) => {
-            if (prev.status !== "paid" && next.status === "paid") {
-                setJustPaid(true);
-                track("cert_drop_paid", { nominal: next.amount });
+    // Both the return page and polling can be the first to observe payment.
+    // Keep a partial identifier locally to deduplicate refreshes without storing the secret order URL.
+    useEffect(() => {
+        if (!paid || order.mode === "mock" || order.amount !== order.cfg.nominal || tracked.current) return;
+        const recordPayment = () => {
+            if (tracked.current) return;
+            tracked.current = true;
+            const key = `cx-gift-paid-${order.id.slice(0, 8)}${order.id.slice(-8)}`;
+            try {
+                if (window.localStorage.getItem(key)) return;
+                window.localStorage.setItem(key, "1");
+            } catch {
+                // Storage blocked: the ref still deduplicates this page's renders.
             }
-            return next;
-        });
-    }, [order.id]);
+            track("cert_drop_paid", { nominal: order.amount });
+        };
+        if (document.readyState === "complete") recordPayment();
+        else window.addEventListener("load", recordPayment, { once: true });
+        return () => window.removeEventListener("load", recordPayment);
+    }, [paid, order.mode, order.amount, order.cfg.nominal, order.id]);
 
     useEffect(() => {
-        if (order.status !== "pending" && order.status !== "creating") return;
-        if (mock) return;
-        const id = window.setInterval(() => {
-            polls.current += 1;
-            if (polls.current > POLL_LIMIT) return window.clearInterval(id);
-            refresh();
-        }, POLL_MS);
-        refresh();
-        return () => window.clearInterval(id);
-    }, [order.status, mock, refresh]);
+        if (mock || paused || (order.status !== "pending" && order.status !== "creating")) return;
+        const controller = new AbortController();
+        let retry: number;
+        let failures = 0;
+        const limit = window.setTimeout(() => setPaused(true), POLL_WINDOW_MS);
+        const refresh = async () => {
+            try {
+                const res = await fetch(`/api/gift/order/${order.id}`, { cache: "no-store", signal: controller.signal });
+                if (!res.ok) throw new Error("Order status unavailable");
+                const next: PublicOrder = await res.json();
+                if (controller.signal.aborted) return;
+                failures = 0;
+                setOrder(next);
+                if (next.status === "paid") setJustPaid(true);
+                if (next.status !== "pending" && next.status !== "creating") return;
+            } catch {
+                if (controller.signal.aborted) return;
+                if (++failures >= 3) {
+                    setPaused(true);
+                    return;
+                }
+            }
+            // A slow payment provider must not cause overlapping polls.
+            retry = window.setTimeout(refresh, POLL_MS);
+        };
+        void refresh();
+        return () => {
+            controller.abort();
+            window.clearTimeout(limit);
+            window.clearTimeout(retry);
+        };
+    }, [order.id, order.status, mock, paused]);
 
     const mockPay = async () => {
         setBusy(true);
@@ -65,143 +103,157 @@ export default function OrderView({ initial, mock }: { initial: PublicOrder; moc
         ? `https://t.me/share/url?url=${encodeURIComponent(`${origin}${giftUrl}`)}&text=${encodeURIComponent("Тебе подарок! Открой кейс 🎁")}`
         : "";
 
+    const failed = order.status === "canceled" || order.status === "failed";
+
     return (
-        <section className={`${s.root} relative min-h-[100svh] overflow-hidden px-4 pb-24 pt-28 sm:pt-32`} style={{ "--rar": rarity.color } as React.CSSProperties}>
+        <main className={`${s.root} relative overflow-hidden`} style={{ "--rar": "#FF2E63" } as React.CSSProperties}>
+            <div className={s.grain} aria-hidden />
+            <div className="relative overflow-hidden px-[max(18px,5vw)] py-10 sm:py-16 lg:py-24">
+                {paid && (
+                    <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-40" aria-hidden>
+                        <div className={s.rays} style={{ top: "38%", left: "25%" }} />
+                    </div>
+                )}
+                <div className="relative z-[2] mx-auto grid min-h-[62svh] max-w-[1120px] grid-cols-1 items-center gap-10 md:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] md:gap-[6vw]">
+                    <motion.div
+                        key={paid ? "paid" : "wait"}
+                        initial={reduce || !justPaid ? false : { scale: 0.6, rotateY: -90, opacity: 0 }}
+                        animate={{ scale: 1, rotateY: 0, opacity: 1 }}
+                        transition={{ type: "spring", stiffness: 150, damping: 15 }}
+                        className="relative order-2 mx-auto w-[min(62vw,300px)] md:order-1 md:w-full md:max-w-[360px]"
+                    >
+                        {paid && <Burst colors={[rarity.color, ...CONFETTI]} seed={order.amount + 9} />}
+                        <HoloCard cfg={order.cfg} code={paid ? order.code : null} />
+                    </motion.div>
 
-            <div className="relative z-[2] mx-auto grid grid-cols-1 max-w-[1080px] items-center gap-10 md:grid-cols-[minmax(0,360px)_1fr] md:gap-16">
-                <motion.div
-                    key={paid ? "paid" : "wait"}
-                    initial={reduce || !justPaid ? false : { scale: 0.6, rotateY: -90, opacity: 0 }}
-                    animate={{ scale: 1, rotateY: 0, opacity: 1 }}
-                    transition={{ type: "spring", stiffness: 150, damping: 15 }}
-                    className="relative mx-auto w-[min(72vw,340px)] md:w-full"
-                >
-                    {paid && <Burst colors={[rarity.color, ...CONFETTI]} seed={order.amount + 9} />}
-                    <HoloCard cfg={order.cfg} code={paid ? order.code : null} />
-                </motion.div>
-
-                <div className="text-center md:text-left">
-                    {paid ? (
-                        <>
-                            <p className="font-inter text-[15px] text-[#a3a9b8]">Оплата прошла</p>
-                            <h1 className={`${s.display} mt-2 text-[clamp(2rem,5vw,3.2rem)] leading-[1.03] text-[#eef0f5]`}>
-                                Сертификат на {digitGroups(order.amount).join(" ")}
-                                <span className="font-inter font-normal">&nbsp;₽</span> готов
-                            </h1>
-                            <CodeBox code={order.code!} />
-                            {order.bonus > 0 && (
-                                <p className="mt-3 font-inter text-[15px] font-medium text-[#eef0f5]">
-                                    +{order.bonus} бонусов в подарок: начислятся при регистрации в приложении CyberX
+                    <div className="relative order-1 mx-auto w-full max-w-[600px] md:order-2">
+                        <p aria-live="polite" className="inline-flex items-center gap-2 font-inter text-[13px] font-semibold uppercase tracking-[0.07em] text-[#00F0FF]">
+                            {paid ? <><Check size={16} aria-hidden /> Оплата прошла</> : "CyberX Новокосино"}
+                        </p>
+                        {paid ? (
+                            <>
+                                <h1 className={heading}>Сертификат на <span className="whitespace-nowrap text-[#ff5981]">{formatRub(order.amount).slice(0, -1)}<span className="font-inter text-[0.78em]">₽</span></span> готов</h1>
+                                {order.amount !== order.cfg.nominal && (
+                                    <p className={summary}>Это проверка оплаты. Тестовый код не действует в клубе.</p>
+                                )}
+                                <h2 className="mt-7 text-balance text-[clamp(1.4rem,2.1vw,1.8rem)] font-bold leading-tight tracking-[-0.035em]">Отправьте ссылку на подарок</h2>
+                                <p className="mt-2 text-pretty leading-snug tracking-[-0.02em] text-[#d3d3de]">
+                                    Получатель откроет кейс и увидит ваше поздравление, сумму и промокод. Отправьте ссылку лично или письмом от CyberX.
                                 </p>
-                            )}
-                            <p className="mt-3 font-inter text-[14px] leading-relaxed text-[#7a8296]">
-                                Промокод заработает в приложении CyberX после подтверждения клубом.{" "}
-                                {order.emailed ? "Копию со ссылкой-сюрпризом отправили на" : "Сохраните эту страницу: копия придёт на"}{" "}
-                                <span className="inline-flex items-center gap-1 text-[#a3a9b8]">
-                                    <Mail className="h-3.5 w-3.5" aria-hidden />
-                                    {order.email}
-                                </span>
-                                {order.emailed ? "." : " чуть позже."}
-                            </p>
-
-                            <h2 className="mt-8 font-inter text-[18px] font-medium text-[#eef0f5]">Осталось отправить ссылку-сюрприз</h2>
-                            <p className="mt-1.5 font-inter text-[15px] text-[#a3a9b8]">
-                                Отправьте её тому, кому дарите: по ней откроется кейс с вашим дизайном, пожеланием и промокодом.
-                            </p>
-                            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                                <CopyLink url={giftUrl} label="Скопировать ссылку" goal="cert_drop_copy_link" className="h-14 rounded-2xl !border-transparent !bg-white !text-[#0b0d14] hover:!bg-white/90" />
-                                <a
-                                    href={tgShare}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={() => track("cert_drop_share_tg")}
-                                    className="inline-flex h-14 items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.04] px-5 font-inter text-[15px] font-semibold text-[#eef0f5] transition-colors hover:bg-white/[0.09] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                                >
-                                    <Send className="h-4 w-4" aria-hidden />
-                                    Отправить в Telegram
-                                </a>
-                                <a
-                                    href={giftUrl}
-                                    target="_blank"
-                                    rel="noopener"
-                                    className="inline-flex h-14 items-center justify-center gap-2 rounded-2xl px-4 font-inter text-[15px] font-semibold text-[#a3a9b8] transition-colors hover:text-[#eef0f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                                >
-                                    <ExternalLink className="h-4 w-4" aria-hidden />
-                                    Посмотреть, как откроется подарок
-                                </a>
-                            </div>
-                        </>
-                    ) : order.status === "canceled" || order.status === "failed" ? (
-                        <>
-                            <h1 className={`${s.display} text-[clamp(1.8rem,4.5vw,2.8rem)] leading-[1.05] text-[#eef0f5]`}>Оплата не прошла</h1>
-                            <p className="mt-4 font-inter text-[16px] leading-relaxed text-[#a3a9b8]">
-                                Деньги не списаны. Макет сохранён, можно попробовать ещё раз или выбрать другой способ оплаты.
-                            </p>
-                            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                                <a
-                                    href={`${PAGE_PATH}?${configToQuery(order.cfg)}`}
-                                    className={`${s.buy} inline-flex h-12 items-center justify-center gap-2 rounded-[10px] px-6 font-inter text-[15px] font-semibold`}
-                                >
-                                    <RotateCcw className="h-5 w-5" aria-hidden />
-                                    Вернуться к макету
-                                </a>
-                                <a
-                                    href={telegramHelpUrl()}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex h-14 items-center justify-center gap-2 rounded-2xl border border-white/15 px-6 font-inter text-[15px] font-semibold text-[#eef0f5]"
-                                >
-                                    <Send className="h-4 w-4" aria-hidden />
-                                    Написать в Telegram
-                                </a>
-                            </div>
-                        </>
-                    ) : (
-                        <>
-                            <h1 className={`${s.display} text-[clamp(1.8rem,4.5vw,2.8rem)] leading-[1.05] text-[#eef0f5]`}>
-                                {mock ? "Тестовая оплата" : "Проверяем оплату"}
-                            </h1>
-                            {mock ? (
-                                <>
-                                    <p className="mt-4 font-inter text-[16px] leading-relaxed text-[#a3a9b8]">
-                                        ЮKassa ещё не подключена, поэтому вместо страницы оплаты здесь тестовая кнопка. На сайте в рабочем режиме её нет.
-                                    </p>
-                                    <button
-                                        type="button"
-                                        onClick={mockPay}
-                                        disabled={busy}
-                                        className={`${s.buy} mt-7 inline-flex h-12 items-center justify-center gap-2 rounded-[10px] px-6 font-inter text-[15px] font-semibold disabled:opacity-70`}
+                                <div className={mailStyles.share} data-email={order.recipientEmailState !== "unavailable" || undefined}>
+                                    <CopyLink
+                                        url={giftUrl}
+                                        icon="copy"
+                                        label="Скопировать ссылку"
+                                        goal="cert_drop_copy_link"
+                                        className="!h-14 !rounded-xl !border-transparent !bg-[#FF2E63] !text-[16px] !font-bold !text-[#07070a] hover:!bg-[#ff5981] [&_svg]:!text-[#07070a]"
+                                    />
+                                    <a
+                                        href={tgShare}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onClick={() => track("cert_drop_share_tg")}
+                                        className={secondary}
                                     >
-                                        {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <CreditCard className="h-5 w-5" aria-hidden />}
-                                        Оплатить {digitGroups(order.amount).join(" ")}&nbsp;₽ (тест)
-                                    </button>
-                                </>
-                            ) : (
-                                <>
-                                    <p className="mt-4 inline-flex items-center gap-2.5 font-inter text-[16px] text-[#a3a9b8]">
-                                        <Loader2 className="h-5 w-5 animate-spin" style={{ color: rarity.color }} aria-hidden />
-                                        Обычно это занимает несколько секунд
+                                        <Send size={17} aria-hidden />
+                                        Отправить в Telegram
+                                    </a>
+                                    <RecipientEmail orderId={order.id} initial={order.recipientEmailState} buttonClass={secondary} />
+                                </div>
+                                <a href={giftUrl} target="_blank" rel="noopener noreferrer" className={`${plainLink} mt-2`}>
+                                    Посмотреть, как откроется подарок
+                                    <ExternalLink size={16} className="shrink-0" aria-hidden />
+                                </a>
+                                <CodeBox code={order.code!} />
+                                {order.bonus > 0 && (
+                                    <p className="mt-3 text-[15px] font-semibold text-[#ff5981]">
+                                        +{order.bonus} бонусов при регистрации в приложении CyberX
                                     </p>
-                                    {order.confirmationUrl && (
-                                        <p className="mt-6 font-inter text-[15px] text-[#7a8296]">
-                                            Не успели оплатить?{" "}
-                                            <a href={order.confirmationUrl} className="font-semibold text-[#eef0f5] underline underline-offset-4">
-                                                Вернуться к оплате
-                                            </a>
+                                )}
+                                <p className="mt-4 flex items-start gap-2 text-sm leading-relaxed text-[#b5b5c3]">
+                                    <Mail size={17} className="mt-0.5 shrink-0" aria-hidden />
+                                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                                        {order.emailed ? "Код и ссылку отправили на" : "Сохраните эту страницу. Мы ещё не подтвердили отправку письма на"}{" "}
+                                        <span className="text-white">{order.email}</span>.
+                                    </span>
+                                </p>
+                            </>
+                        ) : failed ? (
+                            <>
+                                <h1 className={heading}>Оплата не прошла</h1>
+                                <p className={summary}>
+                                    Макет сохранён. Если банк уже списал деньги, свяжитесь с клубом перед повторной оплатой.
+                                </p>
+                                <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                                    <a href={`${PAGE_PATH}?${configToQuery(order.cfg)}#studio`} className={`${s.buy} ${action}`}>
+                                        <RotateCcw size={17} aria-hidden />
+                                        Вернуться к макету
+                                    </a>
+                                    <a href={telegramHelpUrl()} target="_blank" rel="noopener noreferrer" className={secondary}>
+                                        <Send size={17} aria-hidden />
+                                        Написать в Telegram
+                                    </a>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <h1 aria-live="polite" className={heading}>
+                                    {mock ? "Тестовая оплата" : paused ? "Платёж пока не подтверждён" : "Проверяем оплату"}
+                                </h1>
+                                {mock ? (
+                                    <>
+                                        <p className={summary}>
+                                            Это тест оформления. Нажатие на кнопку имитирует оплату без списания денег.
                                         </p>
-                                    )}
-                                </>
-                            )}
-                        </>
-                    )}
+                                        <button
+                                            type="button"
+                                            onClick={mockPay}
+                                            disabled={busy}
+                                            className={`${s.buy} ${action} mt-7 disabled:opacity-70`}
+                                        >
+                                            {busy ? <Loader2 className="h-5 w-5 motion-safe:animate-spin" aria-hidden /> : <CreditCard size={19} aria-hidden />}
+                                            Оплатить {formatRub(order.amount)} (тест)
+                                        </button>
+                                    </>
+                                ) : paused ? (
+                                    <>
+                                        <p className={summary}>
+                                            Проверьте статус ещё раз. Если банк уже списал деньги, не платите повторно. Администратор поможет проверить заказ.
+                                        </p>
+                                        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                                            <button type="button" onClick={() => setPaused(false)} className={`${s.buy} ${action}`}>
+                                                <RotateCcw size={17} aria-hidden />
+                                                Проверить оплату
+                                            </button>
+                                            <a href={telegramHelpUrl()} target="_blank" rel="noopener noreferrer" className={secondary}>
+                                                <Send size={17} aria-hidden />
+                                                Написать в Telegram
+                                            </a>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <>
+                                        <p className={`${summary} inline-flex items-center gap-2`}>
+                                            <Loader2 className="h-5 w-5 shrink-0 text-[#00F0FF] motion-safe:animate-spin" aria-hidden />
+                                            Обычно это занимает несколько секунд
+                                        </p>
+                                        {order.confirmationUrl && (
+                                            <p className="mt-5 text-[#b5b5c3]">
+                                                Не успели оплатить?{" "}
+                                                <a href={order.confirmationUrl} className={plainLink}>Вернуться к оплате</a>
+                                            </p>
+                                        )}
+                                    </>
+                                )}
+                            </>
+                        )}
+                        {!paid && (paused || failed) && (
+                            <a className={`${plainLink} mt-3`} href={`tel:${PHONE}`}>{PHONE_HUMAN}</a>
+                        )}
+                    </div>
                 </div>
             </div>
-
-            {paid && (
-                <div className="relative z-[2] mx-auto mt-14 max-w-[1080px]">
-                    <ActivationGuide />
-                </div>
-            )}
-        </section>
+            {paid && <ActivationGuide />}
+        </main>
     );
 }

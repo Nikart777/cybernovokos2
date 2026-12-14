@@ -1,0 +1,75 @@
+.share {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 12px;
+    margin-top: 20px;
+}
+.share[data-email] > button:first-child { grid-column: 1 / -1 }
+.dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    padding: 0;
+    width: min(500px, calc(100vw - 24px));
+    max-width: none;
+    max-height: 92dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    color-scheme: dark;
+    color: #fff;
+    background: #141419;
+    border: 1px solid #ffffff29;
+    border-radius: 24px;
+    font: 400 16px/1.45 var(--font-inter), sans-serif;
+    letter-spacing: -.015em;
+    text-align: left;
+}
+.dialog::backdrop { background: #000c; backdrop-filter: blur(6px) }
+.dialog :is(button,input):focus-visible { outline: 2px solid #00f0ff; outline-offset: 3px }
+.dialog button:disabled { opacity: .58; cursor: not-allowed }
+.form { padding: clamp(18px, 4vw, 30px); position: relative }
+.close { position: absolute; right: 8px; top: 8px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px }
+.close:hover { background: #ffffff10 }
+.title {
+    padding-right: 32px;
+    margin: 0 0 18px;
+    font: italic 900 clamp(18px, 5vw, 25px)/1.14 var(--font-tactic), sans-serif;
+    text-transform: uppercase;
+    text-wrap: balance;
+    letter-spacing: -.025em;
+    outline: none;
+}
+.note { font-size: 15px; color: #d3d3de; text-wrap: pretty }
+.help { margin-top: 8px; font-size: 13px; color: #b5b5c3 }
+.fields { min-width: 0 }
+.fields label { display: block; font-size: 15px; font-weight: 600; margin: 20px 0 8px }
+.fields input[type=email] {
+    width: 100%; height: 52px; border: 1px solid #ffffff60;
+    background: #07070a; padding: 0 14px; border-radius: 12px; font-size: 16px;
+}
+.fields input::placeholder { color: #a0a0ad }
+.fields .confirm { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; font-weight: 500 }
+.confirm input { flex: none; width: 22px; height: 22px; accent-color: #ff2e63 }
+.primary {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; margin-top: 22px; padding: 12px 15px; min-height: 56px;
+    color: #07070a; background: linear-gradient(110deg,#ff3766,#ff5684); border-radius: 32px;
+    font-weight: 700; font-size: 16px; line-height: 1.24; text-wrap: balance;
+}
+.primary svg { flex: none }
+.primary:hover:not(:disabled) { background: #ff5981 }
+.error { margin-top: 16px; padding: 12px; border-radius: 12px; border: 1px solid #ff598190; background: #ff2e631a; color: #ffd5df; font-size: 14px }
+.preview { margin-bottom: 20px }
+.preview iframe {
+    border: 1px solid #ffffff29; margin-top: 12px; width: 100%; display: block;
+    height: clamp(200px, 34dvh, 360px); background: #07070a; border-radius: 12px;
+}
+.subject { color: #b5b5c3; font-size: 14px }
+.address { overflow-wrap: anywhere; font-weight: 600; font-size: 17px; margin-top: 3px }
+.edit { min-height: 44px; color: #00f0ff; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; margin-bottom: 4px }
+@media (min-width: 840px) {
+    .dialog[data-preview] { width: min(940px, 94vw) }
+    .dialog[data-preview] .content { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 32px }
+    .preview { margin: 0 }
+    .preview iframe { height: min(62dvh, 790px) }
+}

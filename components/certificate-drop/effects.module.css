@@ -1,0 +1,87 @@
+.emblem {
+    display:block; height:100%; width:100%;
+    background:center / contain no-repeat;
+}
+.motif, .show {
+    position:absolute; inset:0; pointer-events:none; z-index:3; overflow:hidden;
+}
+.motif { border-radius:inherit; box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tint) 75%,transparent),inset 0 0 9cqw -5cqw var(--tint) }
+.gem {
+    position:absolute; right:6%; top:5%; width:18%; aspect-ratio:1;
+    filter:drop-shadow(0 2px 3px #000b) drop-shadow(0 0 8px color-mix(in srgb,var(--tint) 42%,transparent));
+    transform:rotate(9deg);
+}
+.motif[data-mini] .gem { top:5%; right:5%; width:31% }
+.motif[data-effect=hearts] .gem { animation:pulse 2.8s ease-in-out infinite }
+.motif[data-effect=fireworks] .gem { animation:flare 3s ease-in-out infinite }
+.trail { position:absolute; inset:0; border-radius:inherit; border: 1cqw solid transparent; mask:linear-gradient(black,black) content-box,linear-gradient(black,black); mask-composite:exclude; overflow:hidden }
+.trail::after { content:""; position:absolute; inset:-25%; background:conic-gradient(transparent 25%,var(--tint) 32%,#fff 34%,transparent 35% 77%,var(--tint) 83%,#fff 84%,transparent 85%); animation:orbit 7s linear infinite }
+.motif[data-effect=bolt] .trail::after { animation-duration:3.2s }
+.particle { position:absolute; width:5.3%; aspect-ratio:1; top:calc(22% + var(--i) * 11%); right:.6%; animation:lift 3.8s ease-in-out infinite; animation-delay:calc(-1.73s * var(--i)) }
+.particle:nth-child(even) { right:auto; left:.6% }
+.particle i, .spark i {
+    width:100%; height:100%; display:block; background:radial-gradient(circle,#fff,var(--tint) 55%);
+    clip-path:polygon(50% 0,58% 39%,100% 50%,58% 60%,50% 100%,41% 60%,0 50%,41% 40%);
+}
+.show { z-index:1; overflow:visible; container-type:inline-size }
+.spark { position:absolute; top:46%; left:50%; width:var(--size); aspect-ratio:1; opacity:0;
+    animation:pop 1.85s var(--delay) both; filter: drop-shadow(0 0 6px var(--tint));
+}
+@keyframes lift {
+    0% { opacity:0; transform:translateY(150%) scale(.6) rotate(-18deg) }
+    38%,62% { opacity:.98 }
+    100% { opacity:0; transform:translateY(-245%) rotate(18deg) }
+}
+@keyframes orbit { to { transform:rotate(1turn) } }
+@keyframes pulse { 0%,32%,100% { transform:rotate(9deg) } 11%,23% { transform:rotate(9deg) scale(1.13) } 17% { transform:rotate(9deg) scale(1.03) } }
+@keyframes flare { 50% { transform:rotate(23deg) scale(1.13) } }
+@keyframes pop {
+    0% { opacity:0; transform:scale(.3); animation-timing-function:cubic-bezier(.15,.64,.26,1) }
+    9% { opacity:1 }
+    48% { transform:translate(var(--x),var(--y)) scale(1) rotate(var(--r)); animation-timing-function:ease-in }
+    61% { opacity:.95 }
+    100% { opacity:0; transform:translate(calc(var(--x) * 1.18),calc(var(--y) + 35cqw)) scale(.35) rotate(calc(var(--r) * 2)) }
+}
+@media (prefers-reduced-motion: reduce) {
+    .motif *, .trail::after { animation:none !important }
+    .show { display:none }
+}
+
+.picker { margin:8px 0 0 }
+.picker .heading { justify-content:center; margin:0 }
+.heading { display:flex; align-items:center; justify-content:space-between; min-height:44px; margin-bottom:5px }
+.heading button, .upgrade button { display:inline-flex; align-items:center; gap:4px; font-size:16px; font-weight:600; color:#d5d6e0; min-height:32px }
+.options { display:grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap:8px }
+.options button {
+    display:flex; position:relative; flex-direction:column; gap:3px; align-items:center; justify-content:center;
+    padding:24px 1px 20px; border-radius:12px; color:#f6f7fb;
+    background:radial-gradient(ellipse at 50% 12%,color-mix(in srgb,var(--tint) 18%,transparent),transparent 82%),#202029;
+    transition:background-color .25s, transform .2s, box-shadow .22s;
+}
+.options button:disabled { opacity:.5 }
+.options button > .emblem { width:clamp(45px,4.7vw,72px); height:clamp(45px,4.7vw,72px); margin-bottom:10px; filter: drop-shadow(0 3px 6px #0005); transition:transform .35s cubic-bezier(.15,.83,.4,1.35) }
+.options button[aria-pressed=true], .options button[data-inspect=true] {
+    box-shadow:inset 0 0 0 1.5px var(--tint); background-color:color-mix(in srgb,var(--tint) 16%,#141419)
+}
+.options button:is(:hover,[aria-pressed=true]) > .emblem { transform:translateY(-2px) scale(1.15) rotate(5deg) }
+.options button:active { transform:scale(.94) }
+.options strong { font-size:17px; font-weight:680; line-height:1.25 }
+.options small { display:flex; align-items:center; gap:3px; color:var(--tint); font-size:15px; line-height:1.4 }
+.options button[data-locked=true] small { color:#bfc0cb }
+.upgrade { display:flex; align-items:center; justify-content:space-between; gap:6px; min-height:50px; margin-top:15px; font-size:16px; color:#c8c9d6 }
+.upgrade b { font-weight:620; color:#fff }
+.upgrade button { background:#ff2e6324; border-radius:22px; padding:0 16px; color:#ff88a8; min-height:40px; font-size:16px; margin-left:auto }
+.upgrade button:hover, .heading button:hover { color:white }
+
+@media (max-width:1140px) {
+    .options { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+    .options button { min-height:134px; padding:14px 4px; border-radius:15px }
+    .options button > .emblem { width:50px; height:50px; margin-bottom:2px }
+    .upgrade { margin:16px 0 6px; gap:10px; flex-wrap:wrap }
+    .upgrade button { min-height:46px; padding:0 16px }
+}
+@media(max-width:500px) {
+    .upgrade { justify-content:center }
+    .upgrade button { width:100%; justify-content:center; margin:0 }
+}
+@media (prefers-reduced-motion: reduce) { .options button, .options button > .emblem { transition:none; transform:none !important } }

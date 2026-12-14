@@ -1,63 +1,63 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { Loader2, Lock, ShieldCheck, X } from "lucide-react";
-import s from "./drop.module.css";
+import { ArrowRight, Loader2, ShieldCheck, X } from "lucide-react";
+import action from "./action.module.css";
 import { MiniCert } from "./HoloCard";
-import { digitGroups, GiftConfig, occasionLabel, rarityOf, skinName, telegramHelpUrl, track } from "./model";
-import { bonusLabel, useBonusDeadline } from "./bonus";
-
-const EMAIL_KEY = "cx-gift-email";
+import { cardEffect, BONUS_AMOUNT, CLUB_ADDRESS, CLUB_NAME, formatRub, GiftConfig, occasionLabel, skinName, telegramHelpUrl, track } from "./model";
+import { useBonusDeadline } from "./bonus";
 
 type Props = { cfg: GiftConfig; open: boolean; place: string; onClose: () => void };
 
 export default function Checkout({ cfg, open, place, onClose }: Props) {
+    const effect = cardEffect(cfg.effect, cfg.nominal);
     const [email, setEmail] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<{ text: string; offline?: boolean } | null>(null);
+    const dialogRef = useRef<HTMLDialogElement>(null);
     const emailRef = useRef<HTMLInputElement>(null);
-    const rarity = rarityOf(cfg.nominal);
+    const titleRef = useRef<HTMLHeadingElement>(null);
     const bonus = useBonusDeadline();
-    // Owner's live check (/certificate?test=<key>): read once on load, the URL is rewritten after the first edit.
+    // Read once, before the studio updates the address. Even an empty test key must fail closed.
     const [testKey, setTestKey] = useState<string | null>(null);
     useEffect(() => setTestKey(new URLSearchParams(window.location.search).get("test")), []);
-    const price = testKey ? "1 ₽ (тест)" : `${digitGroups(cfg.nominal).join(" ")} ₽`;
+    const trial = testKey !== null;
+    const price = trial ? "1 ₽ (тест)" : formatRub(cfg.nominal);
 
     useEffect(() => {
-        if (!open) return;
-        setError(null);
-        try {
-            const saved = window.localStorage.getItem(EMAIL_KEY);
-            if (saved && !email) setEmail(saved);
-        } catch {
-            /* storage can be blocked */
-        }
-        const t = window.setTimeout(() => emailRef.current?.focus({ preventScroll: true }), 250);
-        const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
-        window.addEventListener("keydown", onKey);
-        const prev = document.body.style.overflow;
+        const dialog = dialogRef.current;
+        if (!open || !dialog) return;
+        const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = "hidden";
-        return () => {
-            window.clearTimeout(t);
-            window.removeEventListener("keydown", onKey);
-            document.body.style.overflow = prev;
+        // showModal makes the background inert and returns focus to the opener on close.
+        dialog.showModal();
+        dialog.scrollTop = 0;
+        const focusTarget = window.matchMedia("(pointer: coarse)").matches ? titleRef.current : emailRef.current;
+        focusTarget?.focus({ preventScroll: true });
+        const onReturn = (event: PageTransitionEvent) => {
+            if (event.persisted) setBusy(false);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        window.addEventListener("pageshow", onReturn);
+        return () => {
+            window.removeEventListener("pageshow", onReturn);
+            dialog.close();
+            document.body.style.overflow = previousOverflow;
+        };
     }, [open]);
+
+    const close = () => {
+        if (busy) return;
+        setError(null);
+        onClose();
+    };
 
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (busy) return;
         setBusy(true);
         setError(null);
-        track("cert_drop_pay", { place, nominal: cfg.nominal, skin: cfg.skin });
+        if (!trial) track("cert_drop_pay", { place, nominal: cfg.nominal, skin: cfg.skin });
         try {
-            try {
-                window.localStorage.setItem(EMAIL_KEY, email.trim());
-            } catch {
-                /* ignore */
-            }
             const res = await fetch("/api/gift/order", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -65,141 +65,140 @@ export default function Checkout({ cfg, open, place, onClose }: Props) {
                     cfg,
                     email: email.trim(),
                     consent: true,
-                    bonusUntil: bonus.active ? bonus.until : null,
-                    testKey: testKey || undefined,
+                    bonusUntil: bonus.active && !trial ? bonus.until : null,
+                    testKey: testKey ?? undefined,
                 }),
+                signal: AbortSignal.timeout(30000),
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.confirmationUrl) {
-                setError({ text: data.error || "Не получилось оформить заказ. Попробуйте ещё раз.", offline: res.status === 503 });
+                setError({ text: data.error || "Не получилось оформить заказ. Попробуйте ещё раз.", offline: res.status >= 500 });
                 setBusy(false);
                 return;
             }
-            window.location.href = data.confirmationUrl;
+            window.location.assign(data.confirmationUrl);
         } catch {
-            setError({ text: "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз." });
+            setError({ text: "Не удалось получить ссылку на оплату. Проверьте подключение и попробуйте ещё раз.", offline: true });
             setBusy(false);
         }
     };
 
     return (
-        <AnimatePresence>
-            {open && (
-                <motion.div
-                    className="fixed inset-0 z-[140] flex items-end justify-center sm:items-center sm:p-4"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="cd-checkout-title"
-                    style={{ "--rar": rarity.color } as React.CSSProperties}
+        <dialog
+            ref={dialogRef}
+            aria-labelledby="cd-checkout-title"
+            aria-describedby="cd-checkout-club"
+            onCancel={(event) => {
+                event.preventDefault();
+                close();
+            }}
+            onClick={(event) => {
+                if (event.target === event.currentTarget) close();
+            }}
+            className="fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%_-_24px)] max-w-[500px] overflow-y-auto overscroll-contain rounded-[26px] border border-white/15 bg-[#141419] p-0 text-left font-inter text-white backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+        >
+            <form onSubmit={submit} className="relative p-5 sm:p-7">
+                <button
+                    type="button"
+                    onClick={close}
+                    disabled={busy}
+                    aria-label="Закрыть"
+                    className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-xl text-[#d3d3de] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00F0FF] sm:right-4 sm:top-4"
                 >
-                    <div className="absolute inset-0 bg-[#07080d]/85" onClick={() => !busy && onClose()} aria-hidden />
-                    <motion.form
-                        onSubmit={submit}
-                        initial={{ y: 24, opacity: 0 }}
-                        animate={{ y: 0, opacity: 1 }}
-                        exit={{ y: 24, opacity: 0 }}
-                        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                        className="relative max-h-[92svh] w-full max-w-[480px] overflow-y-auto rounded-t-[20px] border border-white/10 bg-[#11141c] p-5 pb-[max(20px,env(safe-area-inset-bottom))] shadow-[0_32px_80px_-24px_rgba(0,0,0,0.8)] sm:rounded-[20px] sm:p-8"
-                    >
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            disabled={busy}
-                            aria-label="Закрыть"
-                            className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-[10px] text-[#a3a9b8] transition-colors hover:bg-white/[0.06] hover:text-[#eef0f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                        >
-                            <X className="h-5 w-5" />
-                        </button>
+                    <X className="h-5 w-5" aria-hidden />
+                </button>
 
-                        <h2 id="cd-checkout-title" className={`${s.display} pr-10 text-[1.5rem] leading-[1.1] text-[#eef0f5]`}>
-                            Оформление сертификата
-                        </h2>
+                <h2
+                    ref={titleRef}
+                    id="cd-checkout-title"
+                    tabIndex={-1}
+                    className="pr-9 font-tactic text-[clamp(1.125rem,5.4vw,1.65rem)] font-black uppercase italic leading-[1.12] tracking-[-0.025em] outline-none"
+                >
+                    {trial ? "Тестовая оплата" : "Оформление сертификата"}
+                </h2>
+                <p id="cd-checkout-club" className="mt-3 text-sm leading-snug text-[#d3d3de]">
+                    {trial ? "Проверка платежа за 1 ₽. Такой код не действует в клубе." : `Только в ${CLUB_NAME} · ${CLUB_ADDRESS}`}
+                </p>
 
-                        <div className="mt-6 flex items-center gap-4 rounded-xl border border-white/[0.08] bg-[#0b0d14] p-3">
-                            <MiniCert skin={cfg.skin} image={cfg.image} nominal={cfg.nominal} label={false} className="h-[78px] w-[56px] shrink-0 rounded-lg" />
-                            <div className="min-w-0 font-inter">
-                                <div className="font-inter text-[22px] font-medium leading-none tabular-nums text-[#eef0f5]">
-                                    {digitGroups(cfg.nominal).join(" ")}
-                                    <span> ₽</span>
-                                </div>
-                                <div className="mt-2 truncate text-[13px] text-[#a3a9b8]">
-                                    {skinName(cfg.skin)}, {occasionLabel(cfg).toLowerCase()}
-                                </div>
-                                <div className="truncate text-[13px] text-[#7a8296]">
-                                    {cfg.to.trim() ? `Кому: ${cfg.to.trim()}` : "Без имени"}
-                                </div>
-                                {bonus.active && <div className="mt-1 text-[13px] text-[#eef0f5]">{bonusLabel}</div>}
-                            </div>
-                        </div>
-
-                        <label htmlFor="cd-email" className="mt-6 block font-inter text-[13px] font-medium text-[#a3a9b8]">
-                            Email для чека и промокода
-                        </label>
-                        <input
-                            ref={emailRef}
-                            id="cd-email"
-                            type="email"
-                            inputMode="email"
-                            autoComplete="email"
-                            required
-                            maxLength={254}
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            placeholder="you@mail.ru"
-                            className="mt-2 h-12 w-full rounded-[10px] border border-white/10 bg-[#0b0d14] px-4 font-inter text-[16px] text-[#eef0f5] placeholder:text-[#7a8296] transition-colors focus:border-white/30 focus:outline-none"
-                        />
-
-                        <ul className="mt-6 space-y-2 font-inter text-[14px] leading-snug text-[#a3a9b8]">
-                            <li className="flex gap-2">
-                                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#7a8296]" aria-hidden />
-                                Промокод и ссылка-сюрприз откроются сразу после оплаты
-                            </li>
-                            <li className="flex gap-2">
-                                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#7a8296]" aria-hidden />
-                                Оплата картой или через СБП на защищённой странице ЮKassa
-                            </li>
-                        </ul>
-
-                        {error && (
-                            <p role="alert" className="mt-4 rounded-[10px] border border-[#e5484d]/40 bg-[#e5484d]/10 p-3 font-inter text-[14px] text-[#eef0f5]">
-                                {error.text}
-                                {error.offline && (
-                                    <>
-                                        {" "}
-                                        <a href={telegramHelpUrl()} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4">
-                                            Написать в Telegram
-                                        </a>
-                                    </>
-                                )}
-                            </p>
+                <div className="my-5 flex items-center gap-4 border-y border-white/20 py-4">
+                    <MiniCert effect={cfg.effect} skin={cfg.skin} image={cfg.image} nominal={cfg.nominal} label={false} className="h-[78px] w-[56px] shrink-0 rounded-md" />
+                    <div className="min-w-0 break-words text-sm leading-snug">
+                        <p className="text-[26px] font-bold leading-none tracking-[-0.03em]">{formatRub(cfg.nominal)}</p>
+                        <p className="mt-1.5">{skinName(cfg.skin)}{effect ? " · " + effect.name : ""} · {occasionLabel(cfg)}</p>
+                        <p className="text-[#d3d3de]">{cfg.to.trim() ? `Кому: ${cfg.to.trim()}` : "Без имени"}</p>
+                        {bonus.active && !trial && (
+                            <p className="mt-1 text-[13px] text-[#00F0FF]">+{BONUS_AMOUNT} бонусов при регистрации в приложении</p>
                         )}
+                    </div>
+                </div>
 
-                        <button
-                            type="submit"
-                            disabled={busy}
-                            className={`${s.buy} mt-6 inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-[10px] font-inter text-[16px] font-semibold tabular-nums disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#11141c]`}
-                        >
-                            {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : null}
-                            {busy ? "Переходим к оплате…" : `Оплатить ${price}`}
-                        </button>
+                <label htmlFor="cd-email" className="block text-[15px] font-medium">
+                    Ваш email для чека и промокода
+                </label>
+                <input
+                    ref={emailRef}
+                    id="cd-email"
+                    name="email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    required
+                    readOnly={busy}
+                    aria-describedby="cd-email-hint"
+                    maxLength={254}
+                    value={email}
+                    onChange={(e) => {
+                        setEmail(e.target.value);
+                        setError(null);
+                    }}
+                    placeholder="you@mail.ru"
+                    className="mt-2 h-[52px] w-full rounded-xl border border-white/35 bg-[#07070a] px-4 text-base text-white placeholder:text-white/60 focus:border-[#00F0FF] focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-[#00F0FF]"
+                />
+                <p id="cd-email-hint" className="mt-2 text-sm leading-snug text-[#d3d3de]">
+                    Получателю можно отправить письмо или ссылку со страницы заказа.
+                </p>
 
-                        <p className="mt-3 text-center font-inter text-[12px] leading-relaxed text-[#7a8296]">
-                            Нажимая «Оплатить», вы принимаете{" "}
-                            <a href="/legal/offer" target="_blank" className="underline underline-offset-2 hover:text-[#eef0f5]">
-                                оферту
-                            </a>{" "}
-                            и{" "}
-                            <a href="/legal/privacy" target="_blank" className="underline underline-offset-2 hover:text-[#eef0f5]">
-                                политику конфиденциальности
-                            </a>
-                            .
-                        </p>
-                    </motion.form>
-                </motion.div>
-            )}
-        </AnimatePresence>
+                {error && (
+                    <p role="alert" className="mt-4 rounded-xl border border-[#ff5981]/60 bg-[#FF2E63]/10 p-3 text-sm text-[#ffd5df]">
+                        {error.text}
+                        {error.offline && (
+                            <>
+                                {" "}
+                                <a href={telegramHelpUrl()} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">
+                                    Написать в Telegram
+                                </a>
+                            </>
+                        )}
+                    </p>
+                )}
+
+                <p className="mt-5 flex items-center gap-2 text-sm">
+                    <ShieldCheck className="h-5 w-5 shrink-0 text-[#00F0FF]" aria-hidden />
+                    Картой или через СБП на странице ЮKassa
+                </p>
+                <button
+                    type="submit"
+                    disabled={busy}
+                    className={`${action.primary} mt-3 w-full`}
+                >
+                    <span aria-live="polite">{busy ? "Переходим к оплате…" : `Оплатить ${price}`}</span>
+                    {busy ? <Loader2 className="h-5 w-5 shrink-0 motion-safe:animate-spin" aria-hidden /> : <ArrowRight size={20} aria-hidden />}
+                </button>
+
+                <p className="mt-3 text-[13px] leading-relaxed text-white/75">
+                    Нажимая «Оплатить», вы принимаете{" "}
+                    <a href="/legal/offer" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">
+                        оферту
+                    </a>{" "}
+                    и{" "}
+                    <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">
+                        политику конфиденциальности
+                    </a>
+                    .
+                </p>
+            </form>
+        </dialog>
     );
 }

@@ -68,7 +68,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
         },
         {
             url: `${baseUrl}/certificate`,
-            lastModified: new Date('2026-11-12'),
+            lastModified: new Date('2026-12-14'),
             changeFrequency: 'monthly',
             priority: 0.8,
         },

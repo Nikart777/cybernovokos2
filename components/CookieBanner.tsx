@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Cookie } from "lucide-react";
 import Link from "next/link";
@@ -25,6 +26,19 @@ export default function CookieBanner() {
     };
 
     if (pathname?.startsWith("/menu")) return null;
+
+    if (pathname === "/certificate" || pathname?.startsWith("/certificate/")) {
+        if (!isVisible) return null;
+        const host = document.getElementById("gift-cookie");
+        const notice = (
+            <aside className={`${host ? "mx-auto" : "fixed bottom-2 left-2 right-2 z-[90] mx-auto"} flex max-w-lg items-center gap-3 rounded-lg border border-white/20 bg-[#141419] px-3 py-1 font-inter text-[12px] leading-snug text-white shadow-lg`} aria-label="Файлы cookie">
+                <p className="flex-1">Мы используем cookie. <Link className="text-[#65edff] underline" href="/legal/privacy">Подробнее</Link></p>
+                <button type="button" className="min-h-10 font-semibold text-[#65edff]" onClick={acceptCookies}>Согласен</button>
+                <button type="button" className="grid h-10 w-9 place-items-center" aria-label="Закрыть уведомление о cookie" onClick={() => setIsVisible(false)}><X size={17} /></button>
+            </aside>
+        );
+        return host ? createPortal(notice, host) : notice;
+    }
 
     return (
         <AnimatePresence initial={false}>

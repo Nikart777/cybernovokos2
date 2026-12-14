@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="f" cx=".5" cy=".52" r=".52">
+      <stop stop-color="#5423e6"/>
+      <stop offset=".58" stop-color="#9933ff"/>
+      <stop offset=".86" stop-color="#f365fb"/>
+      <stop offset="1" stop-color="#ffe4ff"/>
+    </radialGradient>
+    <linearGradient id="p" x2=".28" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".48" stop-color="#ff9bfd"/>
+      <stop offset=".68" stop-color="#ff32ad"/>
+      <stop offset="1" stop-color="#9018ff"/>
+    </linearGradient>
+    <g id="star">
+      <path fill="url(#p)" d="M0-12C2-3 3-2 11 0 3 2 2 3 0 12-2 3-3 2-11 0-3-2-2-3 0-12Z"/>
+      <path fill="#fff" d="M0-10 1.4-1.6 8 0 1.5 1.5 0 7-1.5 1.5-9 0-1.4-1.6Z"/>
+    </g>
+  </defs>
+  <path fill="url(#f)" d="M31 28Q21 3 29 3q5 0 2 25Zm4 1Q39 5 47 7q9 5-12 22ZM24 35Q3 25 2 32q0 6 22 3Zm15-2q18-17 22-9 3 6-22 9Zm-5 6q21 13 14 18-6 4-14-18Zm-5 1Q19 63 13 57q-6-5 16-17Z"/>
+  <path fill="#ff53d8" d="M32 46q6 15 0 15-5 0 0-15ZM23 39Q2 40 5 46q3 5 18-7Z"/>
+  <use href="#star" transform="translate(32 34) scale(1.5)"/>
+  <use href="#star" transform="translate(14 16) rotate(-8) scale(.93)"/>
+  <use href="#star" transform="translate(53 42) rotate(9) scale(.85)"/>
+  <use href="#star" transform="translate(56 12) scale(.5)"/>
+  <path fill="#fff" opacity=".8" d="m29 6-1 7-1-7zM46 9l-7 9 4-8zm12 15-10 5 7-5zm-44 30 8-7-6 8zm34 0-7-7 5 8z"/>
+</svg>

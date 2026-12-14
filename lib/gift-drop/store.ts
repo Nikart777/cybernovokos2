@@ -29,6 +29,11 @@ export interface GiftOrder {
     bonus?: number;
     adminNotified?: boolean;
     buyerEmailed?: boolean;
+    buyerMailUnconfirmed?: boolean;
+    /** One delivery per gift. The recipient address is never stored on disk. */
+    recipientEmail?: "unconfirmed" | "sent";
+    recipientPreview?: { digest: string; expires: number };
+    recipientAttempts?: number[];
     error?: string;
 }
 
@@ -90,7 +95,7 @@ export async function withOrderLock<T>(id: string, fn: () => Promise<T> | T): Pr
             fs.closeSync(fs.openSync(lock, "wx"));
         } catch {
             const age = Date.now() - (fs.statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? 0);
-            if (age > 30000) {
+            if (age > 90000) {
                 fs.rmSync(lock, { force: true });
                 continue;
             }

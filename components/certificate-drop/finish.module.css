@@ -1,0 +1,44 @@
+.finish {
+    position:relative; isolation:isolate; overflow:hidden; background:
+        radial-gradient(ellipse 32% 66% at 17% 36%,#08c4ff30,transparent),
+        radial-gradient(ellipse 46% 95% at 34% 64%,#f9055840,transparent),#08080c;
+}
+.finish::before, .finish::after {
+    content:""; position:absolute; inset:-50% 62% -50% 7%; transform:skew(-32deg); z-index:-1;
+    border-inline:1px solid #ff54852e; background:linear-gradient(90deg,transparent 85%,#ff226b0d);
+    box-shadow:22px 0 0 -21px #ff5485, 65px 0 0 -64px #ff548588;
+}
+.finish::after { transform:skew(32deg); opacity:.5 }
+.finish > div { position:relative; display:grid; grid-template-columns:45% minmax(0,1fr); gap:5%; align-items:center; padding-block:clamp(50px,5vw,88px) }
+.character { width:min(100%,460px); justify-self:center }
+.copy h2 { font:italic 900 clamp(28px,3.8vw,60px)/1.07 var(--font-tactic),sans-serif; text-transform:uppercase; letter-spacing:-.02em; transform:rotate(-1.5deg); text-wrap:balance }
+.copy p { margin:22px 0 34px; font-size:clamp(22px,2.1vw,34px); font-weight:550; line-height:1.16; letter-spacing:-.04em }
+.copy strong { font-weight:760; color:#ff5a85 }
+.copy a { max-width:100% }
+.dock {
+    position:fixed; z-index:12; left:50%; translate:-50% 0; bottom:calc(16px + env(safe-area-inset-bottom,0px));
+    display:flex; align-items:center; gap:clamp(14px,5vw,82px); width:max-content; max-width:calc(100% - 24px);
+    padding:7px 7px 7px 24px; border-radius:64px; background:#1b1b22de; backdrop-filter:blur(24px);
+    border:1px solid #ffffff24; box-shadow:0 10px 38px #0009; animation:rise .38s cubic-bezier(.16,.88,.25,1);
+}
+.dock button { display:flex; align-items:center; gap:16px; font-size:19px; font-weight:700; letter-spacing:-.03em }
+.dock .thumb { width:36px; aspect-ratio:5/7; transform:rotate(-8deg); border:1px solid #ffffff36; border-radius:5px; transition:transform .35s }
+.dock button:hover .thumb { transform:translateY(-5px) rotate(4deg) scale(1.16) }
+.dock a { --disc:38px; border-radius:32px; box-shadow:none; font-size:16px; padding-left:22px; gap:24px }
+@keyframes rise { from { opacity:0; transform:translateY(50%) scale(.95) } }
+@media(max-width:760px) {
+    .finish { background:radial-gradient(ellipse 75% 50% at 43% 35%,#92053575,transparent),#08080c }
+    .finish > div { grid-template-columns:1fr; gap:24px; text-align:center; padding-block:40px 50px }
+    .character { width:min(80vw,348px) }
+    .copy h2 { font-size:clamp(23px,6.45vw,42px) }
+    .copy p { margin:16px 0 24px; font-size:clamp(21px,5.6vw,27px) }
+    .dock { padding:5px 5px 5px 18px; gap:20px; bottom:calc(10px + env(safe-area-inset-bottom,0px)) }
+    .dock .thumb { width:31px }
+    .dock button { gap:10px; font-size:16px }
+    .dock a { --disc:34px; font-size:14px; padding-left:16px; gap:10px }
+}
+@media(max-width:360px) {
+    .dock { gap:10px; padding-left:13px }
+    .dock a { font-size:15px; padding-left:12px; gap:5px }
+}
+@media(max-height:480px) { .dock { display:none } }

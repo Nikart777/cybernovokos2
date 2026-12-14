@@ -1,28 +1,32 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useInView } from "framer-motion";
-import { ChevronLeft, ChevronRight, ImagePlus, Loader2, Package } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Link2, Pencil, ArrowRight, Rotate3D, PartyPopper, Sparkles, Check, ChevronLeft, ImagePlus, Loader2, Shuffle, CreditCard, UserRound, Images, MessageSquareText } from "lucide-react";
 import s from "./drop.module.css";
 import HoloCard, { MiniCert } from "./HoloCard";
-import { BuyButton } from "./ui";
+import css from "./gift.module.css";
+import { Celebration } from "./GiftEffects";
+import EffectPicker from "./EffectPicker";
+import { HOLIDAYS, greeting } from "./Sections";
+import { WISH_GROUPS } from "./wishes";
+import { pickWish } from "./wish-picker";
 import {
-    digitGroups,
     GiftConfig,
+    cardEffect,
+    configToQuery,
+    occasionLabel,
+    skinName,
     MESSAGE_MAX,
     NAME_MAX,
-    nextRarity,
+    formatRub,
     NOMINAL_MAX,
     NOMINAL_MIN,
     NOMINAL_PRESETS,
-    NOMINAL_STEP,
+    NOMINAL_SLIDER_STEP,
     OCCASION_MAX,
-    OCCASIONS,
     Rates,
-    rarityOf,
     SKINS,
-    spendCombo,
-    barMix,
     track,
     WISH_PRESETS,
 } from "./model";
@@ -32,43 +36,16 @@ type Update = (patch: Partial<GiftConfig>) => void;
 
 /* ── Small controls ──────────────────────────────────────────────────── */
 
-const chip =
-    "inline-flex h-10 shrink-0 items-center justify-center rounded-lg border px-4 font-inter text-[14px] font-medium tabular-nums transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white";
-const chipOn = "border-transparent bg-[#eef0f5] text-[#0b0d14]";
-const chipOff = "border-white/10 bg-white/[0.03] text-[#a3a9b8] hover:border-white/20 hover:bg-white/[0.06] hover:text-[#eef0f5]";
-
 const input =
-    "h-12 w-full rounded-[10px] border border-white/10 bg-[#11141c] px-4 font-inter text-[16px] text-[#eef0f5] placeholder:text-[#7a8296] transition-colors focus:border-white/30 focus:bg-[#1a1e28] focus:outline-none";
+    "h-12 w-full rounded-xl border border-white/12 bg-white/[0.04] px-4 font-inter text-[16px] text-white placeholder:text-[#8b8da0] transition-colors focus:border-white/40 focus:bg-white/[0.07] focus:outline-none";
 
 function FieldLabel({ children, htmlFor, aside }: { children: React.ReactNode; htmlFor?: string; aside?: React.ReactNode }) {
     return (
-        <div className="mb-2 flex items-baseline justify-between gap-3">
-            <label htmlFor={htmlFor} className="font-inter text-[13px] font-medium text-[#a3a9b8]">
+        <div className="mb-2.5 flex items-baseline justify-between gap-3">
+            <label htmlFor={htmlFor} className="font-inter text-[16px] font-semibold text-[#e5e6f1]">
                 {children}
             </label>
             {aside}
-        </div>
-    );
-}
-
-export function NominalChips({ cfg, update, compact = false }: { cfg: GiftConfig; update: Update; compact?: boolean }) {
-    return (
-        <div role="radiogroup" aria-label="Номинал" className={`flex gap-2 ${compact ? "flex-wrap lg:shrink-0 lg:flex-nowrap" : "-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"}`}>
-            {NOMINAL_PRESETS.map((n) => {
-                const on = cfg.nominal === n;
-                return (
-                    <button
-                        key={n}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        onClick={() => update({ nominal: n })}
-                        className={`${chip} ${on ? chipOn : chipOff}`}
-                    >
-                        {digitGroups(n).join(" ")}&nbsp;₽
-                    </button>
-                );
-            })}
         </div>
     );
 }
@@ -77,8 +54,8 @@ export function NominalChips({ cfg, update, compact = false }: { cfg: GiftConfig
 
 function WhoPanel({ cfg, update, idp }: { cfg: GiftConfig; update: Update; idp: string }) {
     return (
-        <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-3">
+        <div className={css.recipientForm}>
+            <div className={css.names}>
                 <div>
                     <FieldLabel htmlFor={`${idp}-to`}>Кому</FieldLabel>
                     <input
@@ -87,7 +64,7 @@ function WhoPanel({ cfg, update, idp }: { cfg: GiftConfig; update: Update; idp: 
                         value={cfg.to}
                         maxLength={NAME_MAX}
                         autoComplete="off"
-                        placeholder="Имя"
+                        placeholder="Например, Максим"
                         onChange={(e) => update({ to: e.target.value })}
                     />
                 </div>
@@ -104,27 +81,22 @@ function WhoPanel({ cfg, update, idp }: { cfg: GiftConfig; update: Update; idp: 
                     />
                 </div>
             </div>
-            <div>
-                <FieldLabel>Повод</FieldLabel>
-                <div role="radiogroup" aria-label="Повод" className="flex flex-wrap gap-2">
-                    {OCCASIONS.map((o) => {
-                        const on = cfg.occasion === o.id;
-                        return (
-                            <button
-                                key={o.id}
-                                type="button"
-                                role="radio"
-                                aria-checked={on}
-                                onClick={() => update({ occasion: o.id })}
-                                className={`${chip} ${on ? chipOn : chipOff}`}
-                            >
-                                {o.label}
-                            </button>
-                        );
-                    })}
+        </div>
+    );
+}
+
+function OccasionPanel({cfg, update}: {cfg: GiftConfig; update: Update}) {
+    return (
+        <div>
+            <div className={css.occasion} role="group" aria-label="Повод">
+                    {HOLIDAYS.map(([name, text], i) => <button key={name} type="button"
+                        aria-pressed={cfg.occasion === "custom" ? !!text && text === cfg.occasionText : cfg.occasion === greeting(i).occasion}
+                        onClick={() => update(greeting(i))}>{name}</button>)}
+                    <button type="button" aria-pressed={cfg.occasion === "custom" && !HOLIDAYS.some(([, text]) => !!text && text === cfg.occasionText)}
+                        onClick={() => update({occasion:"custom", occasionText:""})}>Свой повод</button>
                 </div>
                 <AnimatePresence initial={false}>
-                    {cfg.occasion === "custom" && (
+                    {cfg.occasion === "custom" && !HOLIDAYS.some(([, text]) => !!text && text === cfg.occasionText) && (
                         <motion.div
                             initial={{ height: 0, opacity: 0 }}
                             animate={{ height: "auto", opacity: 1 }}
@@ -137,68 +109,62 @@ function WhoPanel({ cfg, update, idp }: { cfg: GiftConfig; update: Update; idp: 
                                 className={`${input} mt-3`}
                                 value={cfg.occasionText}
                                 maxLength={OCCASION_MAX}
-                                autoFocus
                                 autoComplete="off"
-                                placeholder="Например: с защитой диплома"
+                                placeholder="Например: С защитой диплома!"
                                 onChange={(e) => update({ occasionText: e.target.value })}
                             />
                         </motion.div>
                     )}
-                </AnimatePresence>
-            </div>
+            </AnimatePresence>
         </div>
     );
 }
 
-function NominalPanel({ cfg, update: rawUpdate, idp, onPick }: { cfg: GiftConfig; update: Update; idp: string; onPick?: () => void }) {
-    const update: Update = (patch) => {
-        rawUpdate(patch);
-        onPick?.();
+function suggestedMood(cfg: GiftConfig) {
+    if (cfg.occasion === "bday") return "birthday";
+    if (cfg.occasion !== "custom") return "all";
+    if (["Люблю тебя!", "С Днём всех влюблённых!", "С годовщиной!"].includes(cfg.occasionText)) return "romantic";
+    return cfg.occasionText === "У нас свидание!" ? "together" : "all";
+}
+
+function NominalPanel({ cfg, update, rates }: {cfg: GiftConfig; update: Update; rates: Rates}) {
+    const [amount, setAmount] = useState(String(cfg.nominal));
+    useEffect(() => setAmount(String(cfg.nominal)), [cfg.nominal]);
+    const invalid = !Number.isInteger(Number(amount)) || Number(amount) < NOMINAL_MIN || Number(amount) > NOMINAL_MAX;
+    const pick = (nominal: number) => {
+        setAmount(String(nominal));
+        update({ nominal });
     };
-    const rarity = rarityOf(cfg.nominal);
-    const next = nextRarity(cfg.nominal);
-    const fill = ((cfg.nominal - NOMINAL_MIN) / (NOMINAL_MAX - NOMINAL_MIN)) * 100;
+    const date = ["romantic","together"].includes(suggestedMood(cfg));
+    const rate = date ? rates.ps5 : rates.solo;
+    const hours = Math.floor(cfg.nominal / rate);
+    const rest = cfg.nominal - hours * rate;
+    const fill = (cfg.nominal - NOMINAL_MIN) / (NOMINAL_MAX - NOMINAL_MIN) * 100;
     return (
-        <div>
-            <FieldLabel
-                htmlFor={`${idp}-nominal`}
-                aside={
-                    <span className="font-inter text-[15px] font-medium tabular-nums text-[#eef0f5]">
-                        {digitGroups(cfg.nominal).join(" ")}
-                        &nbsp;₽
-                    </span>
-                }
-            >
-                Номинал
-            </FieldLabel>
-            <NominalChips cfg={cfg} update={update} />
-            <input
-                id={`${idp}-nominal`}
-                type="range"
-                className={`${s.range} mt-3`}
-                min={NOMINAL_MIN}
-                max={NOMINAL_MAX}
-                step={NOMINAL_STEP}
-                value={cfg.nominal}
-                aria-valuetext={`${cfg.nominal} рублей`}
-                onChange={(e) => update({ nominal: Number(e.target.value) })}
-                style={{ "--fill": `${fill}%` } as React.CSSProperties}
-            />
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 font-inter text-[13px] text-[#a3a9b8]">
-                <span className="inline-flex items-center gap-2">
-                    <i className="h-2 w-2 rounded-full" style={{ background: rarity.color }} aria-hidden />
-                    Редкость: <b className="font-medium text-[#eef0f5]">{rarity.name}</b>
-                </span>
-                {next && (
-                    <button
-                        type="button"
-                        onClick={() => update({ nominal: next.min })}
-                        className="rounded-md tabular-nums underline decoration-white/25 underline-offset-4 transition-colors hover:text-[#eef0f5] hover:decoration-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                    >
-                        До «{next.name}» ещё {digitGroups(next.min - cfg.nominal).join(" ")} ₽
-                    </button>
-                )}
+        <div className={css.nominalBody}>
+            <div className={css.presets} role="group" aria-label="Выберите сумму">
+                {NOMINAL_PRESETS.map(n => <button type="button" key={n} aria-pressed={!invalid && cfg.nominal === n} onClick={() => pick(n)}>{formatRub(n)}</button>)}
             </div>
+            <div className={css.amount}>
+                <label htmlFor="cd-amount">Своя сумма, ₽</label>
+                <input id="cd-amount" data-gift-nominal type="number" inputMode="numeric"
+                    min={NOMINAL_MIN} max={NOMINAL_MAX} step={1} required value={amount}
+                    aria-invalid={invalid || undefined} aria-describedby="cd-amount-help"
+                    onChange={e => {
+                        setAmount(e.target.value);
+                        if (e.target.validity.valid) update({ nominal: e.target.valueAsNumber });
+                    }} />
+            </div>
+            <input id="cd-nominal" aria-label="Номинал сертификата" type="range" min={NOMINAL_MIN} max={NOMINAL_MAX} step={NOMINAL_SLIDER_STEP}
+                className={s.range} value={cfg.nominal} aria-valuetext={cfg.nominal + " рублей"} onChange={e => pick(Number(e.target.value))}
+                style={{ "--fill": fill + "%", "--rar": "#ff2e63" } as React.CSSProperties} />
+            <p className={invalid ? css.help : "sr-only"} id="cd-amount-help" role="status" data-error={invalid || undefined}>
+                {invalid ? "Введите целое число от 1 000 до 20 000 ₽" : "Любая сумма от 1 000 до 20 000 ₽ без копеек"}
+            </p>
+            {!invalid && hours > 0 && <div className={css.example} aria-live="polite">
+                <p>До <b>{hours} ч</b> {date ? "вдвоём на PS5" : "в отдельной комнате Solo"}.{rest >= 150 && <> Ещё {formatRub(rest)} останется на бар.</>} Можно разделить на несколько визитов.</p>
+                <a href="/prices" target="_blank" rel="noreferrer">Тарифы выходного дня ↗</a>
+            </div>}
         </div>
     );
 }
@@ -219,7 +185,7 @@ async function shrink(file: File): Promise<Blob> {
     }
 }
 
-function PhotoTile({ cfg, update }: { cfg: GiftConfig; update: Update }) {
+function PhotoTile({ cfg, update, setUploading }: { cfg: GiftConfig; update: Update; setUploading: (v: boolean) => void }) {
     const fileRef = useRef<HTMLInputElement>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -229,6 +195,7 @@ function PhotoTile({ cfg, update }: { cfg: GiftConfig; update: Update }) {
         const file = e.target.files?.[0];
         e.target.value = "";
         if (!file) return;
+        setUploading(true);
         setBusy(true);
         setError(null);
         try {
@@ -242,6 +209,7 @@ function PhotoTile({ cfg, update }: { cfg: GiftConfig; update: Update }) {
         } catch (err) {
             setError(err instanceof Error ? err.message : "Не получилось загрузить фото");
         } finally {
+            setUploading(false);
             setBusy(false);
         }
     };
@@ -258,12 +226,12 @@ function PhotoTile({ cfg, update }: { cfg: GiftConfig; update: Update }) {
           ? error
           : cfg.image
             ? on
-                ? "Нажмите, чтобы заменить"
-                : "Нажмите, чтобы вернуть своё фото"
-            : "С телефона или компьютера, подгоним под сертификат";
+                ? "Заменить фото"
+                : "Вернуть фото"
+            : "JPG, PNG, WebP · до 15 МБ";
 
     return (
-        <div className="col-span-full">
+        <div className={css.photoTile}>
             <button
                 type="button"
                 role="radio"
@@ -272,26 +240,26 @@ function PhotoTile({ cfg, update }: { cfg: GiftConfig; update: Update }) {
                 disabled={busy}
                 onClick={onClick}
                 className={`group flex w-full items-center gap-4 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-                    on ? "border-[#eef0f5] bg-[#1a1e28]" : "border-white/10 bg-[#11141c] hover:border-white/20"
+                    on ? "border-[#ff2e63] bg-white/[0.07]" : "border-white/15 bg-white/[0.04] hover:border-white/35"
                 }`}
             >
                 <span className={`relative block w-[46px] shrink-0 rounded-[10px] p-[2px] transition-colors ${on ? "bg-white" : "bg-white/10 group-hover:bg-white/30"}`}>
                     {cfg.image ? (
                         <MiniCert skin="photo" image={cfg.image} label={false} className="aspect-[5/7] w-full rounded-[8px]" />
                     ) : (
-                        <span className="grid aspect-[5/7] w-full place-items-center rounded-[8px] border border-dashed border-white/30 bg-[#1a1e28]">
-                            <ImagePlus className="h-5 w-5 text-[#a3a9b8]" aria-hidden />
+                        <span className="grid aspect-[5/7] w-full place-items-center rounded-[8px] border border-dashed border-white/30 bg-[#20212e]">
+                            <ImagePlus className="h-5 w-5 text-[#e5e6f1]" aria-hidden />
                         </span>
                     )}
                     {busy && (
                         <span className="absolute inset-[2px] grid place-items-center rounded-[8px] bg-black/60">
-                            <Loader2 className="h-5 w-5 animate-spin text-[#eef0f5]" aria-hidden />
+                            <Loader2 className="h-5 w-5 animate-spin text-white" aria-hidden />
                         </span>
                     )}
                 </span>
                 <span className="min-w-0">
-                    <span className="block font-inter text-[15px] font-medium leading-snug text-[#eef0f5]">{cfg.image ? "Своё фото" : "Загрузить своё фото"}</span>
-                    <span className={`mt-1 block font-inter text-[13px] leading-snug ${error ? "text-[#e5484d]" : "text-[#a3a9b8]"}`} aria-live="polite">
+                    <span className="block font-inter text-[15px] font-bold leading-snug text-white">{cfg.image ? "Своё фото" : "Свой дизайн"}</span>
+                    <span className={`mt-1 block font-inter text-[15px] leading-snug ${error ? "text-[#ff8aa8]" : "text-[#bfc1d1]"}`} aria-live="polite">
                         {hint}
                     </span>
                 </span>
@@ -301,13 +269,12 @@ function PhotoTile({ cfg, update }: { cfg: GiftConfig; update: Update }) {
     );
 }
 
-function SkinPanel({ cfg, update }: { cfg: GiftConfig; update: Update; idp?: string }) {
-    const current = cfg.skin === "photo" ? { hint: "Ваше фото на сертификате" } : SKINS.find((x) => x.id === cfg.skin);
+function SkinPanel({ cfg, update, uploading, setUploading }: { cfg: GiftConfig; update: Update; uploading: boolean; setUploading: (v: boolean) => void }) {
     return (
         <div>
-            <FieldLabel aside={<span className="font-inter text-[13px] text-[#a3a9b8]">{current?.hint}</span>}>Дизайн</FieldLabel>
-            <div role="radiogroup" aria-label="Дизайн" className="grid grid-cols-3 gap-2.5 sm:gap-3 lg:grid-cols-5 lg:gap-2.5">
-                <PhotoTile cfg={cfg} update={update} />
+            <div role="radiogroup" aria-label="Дизайн" aria-busy={uploading}>
+                <PhotoTile cfg={cfg} update={update} setUploading={setUploading} />
+                <div className={css.skins}>
                 {SKINS.map((sk) => {
                     const on = cfg.skin === sk.id;
                     return (
@@ -316,326 +283,278 @@ function SkinPanel({ cfg, update }: { cfg: GiftConfig; update: Update; idp?: str
                             type="button"
                             role="radio"
                             aria-checked={on}
-                            aria-label={sk.name}
+                            aria-label={sk.name} title={sk.name}
+                            disabled={uploading}
                             onClick={() => update({ skin: sk.id })}
                             className="group flex flex-col items-center gap-1.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                             <span
                                 className={`block w-full rounded-[10px] p-[2px] transition-[background-color,transform] duration-150 group-active:scale-95 ${on ? "bg-white" : "bg-white/10 group-hover:bg-white/30"}`}
                             >
-                                <MiniCert skin={sk.id} label={false} className="aspect-[4/5] w-full rounded-[8px] lg:aspect-[5/7]" />
+                                <MiniCert skin={sk.id} label={false} className="aspect-[4/5] w-full rounded-[8px]" />
+                                {on && <i className={css.tick}><Check size={14} /></i>}
                             </span>
-                            <span className={`font-inter text-[12px] font-medium leading-none ${on ? "text-[#eef0f5]" : "text-[#7a8296]"}`}>{sk.name}</span>
+
                         </button>
                     );
                 })}
+                </div>
             </div>
         </div>
     );
 }
 
-function WishPanel({ cfg, update, idp }: { cfg: GiftConfig; update: Update; idp: string }) {
+function WishPanel({
+    cfg,
+    update,
+    idp,
+    seen,
+    group,
+    onGroup,
+}: {
+    cfg: GiftConfig;
+    update: Update;
+    idp: string;
+    /** Wishes already shown in this constructor, so the generator does not repeat itself. */
+    seen: Set<string>;
+    group: string;
+    onGroup: (group: string) => void;
+}) {
+    const [announcement, setAnnouncement] = useState("");
+    const mood = WISH_GROUPS.find((item) => item.id === group);
+    const put = (message: string) => {
+        update({ message });
+        setAnnouncement(`Добавлено пожелание: ${message}`);
+    };
+    const generate = () => {
+        put(pickWish(mood?.wishes ?? WISH_PRESETS, seen, cfg.message.trim()));
+        track("cert_drop_wish_generate", { mood: group });
+    };
     return (
         <div>
             <FieldLabel
                 htmlFor={`${idp}-msg`}
                 aside={
-                    <span className="font-inter text-[12px] tabular-nums text-[#7a8296]">
+                    <span className="font-inter text-[15px] tabular-nums text-[#8b8da0]">
                         {cfg.message.length}/{MESSAGE_MAX}
                     </span>
                 }
             >
-                Пожелание на сертификате
+                Сообщение
             </FieldLabel>
             <textarea
                 id={`${idp}-msg`}
-                rows={2}
+                rows={3}
                 maxLength={MESSAGE_MAX}
                 value={cfg.message}
-                placeholder="Напишите своё или выберите готовое"
+                placeholder="В этот раз я зову тебя на свидание. Игру выбираешь ты."
                 onChange={(e) => update({ message: e.target.value })}
                 className={`${input} h-auto resize-none py-3 leading-snug`}
             />
-            <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:flex-wrap">
-                {WISH_PRESETS.map((w) => (
-                    <button
-                        key={w}
-                        type="button"
-                        onClick={() => update({ message: w })}
-                        aria-pressed={cfg.message === w}
-                        className={`${chip} h-9 px-3 text-[13px] ${cfg.message === w ? chipOn : chipOff}`}
-                    >
-                        {w}
-                    </button>
-                ))}
-            </div>
-        </div>
-    );
-}
-
-
-/* ── One question at a time, at every screen width ───────────────────── */
-
-const WIZARD = [
-    { id: "who", label: "Кому", title: "Кому дарим?", next: "Далее: дизайн" },
-    { id: "skin", label: "Дизайн", title: "Какой дизайн?", next: "Далее: пожелание" },
-    { id: "wish", label: "Пожелание", title: "Что пожелать?", next: "Далее: номинал" },
-    { id: "nominal", label: "Сумма", title: "Какой номинал?", next: "" },
-] as const;
-const LAST = WIZARD.length - 1;
-
-const primaryBtn =
-    "inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-[10px] bg-[#eef0f5] px-4 font-inter text-[15px] font-semibold leading-tight text-[#0b0d14] transition-[background-color,transform] duration-150 hover:bg-white active:scale-[0.98] disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0d14]";
-const secondaryBtn =
-    "inline-flex shrink-0 items-center justify-center gap-2 rounded-[10px] border border-white/10 bg-white/[0.03] font-inter font-medium text-[#eef0f5] transition-colors hover:bg-white/[0.06] active:bg-white/[0.08] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white";
-
-function CertificateWizard({
-    cfg,
-    update,
-    onBuy,
-    onOpenCase,
-    stageRef,
-    ctaRef,
-}: {
-    cfg: GiftConfig;
-    update: Update;
-    onBuy: (place: string) => void;
-    onOpenCase: () => void;
-    stageRef: React.RefObject<HTMLDivElement>;
-    ctaRef: React.Ref<HTMLDivElement>;
-}) {
-    const [step, setStep] = useState(0);
-    const [dir, setDir] = useState(1);
-    const [moving, setMoving] = useState(false);
-    const [picked, setPicked] = useState(false); // nominal confirmed → buy buttons
-    const boxRef = useRef<HTMLDivElement>(null);
-    const current = useRef(0);
-    const busy = useRef(false); // blocks a second tap before React has disabled the buttons
-    const frame = useRef<number | null>(null);
-
-    useEffect(
-        () => () => {
-            if (frame.current !== null) cancelAnimationFrame(frame.current);
-        },
-        [],
-    );
-
-    const go = (to: number) => {
-        const from = current.current;
-        if (busy.current || to < 0 || to > LAST || Math.abs(to - from) !== 1) return;
-        busy.current = true;
-        current.current = to;
-        setMoving(true);
-        setDir(to > from ? 1 : -1);
-        setStep(to);
-    };
-    const next = (skipped = false) => {
-        if (busy.current || step === LAST) return;
-        track("cert_drop_step", { step: WIZARD[step].id, ...(skipped ? { skipped: true } : {}) });
-        go(step + 1);
-    };
-    // When the new question has slid in, phones bring it right under the pinned card.
-    // Waiting for the animation keeps the next tap from chasing a moving button.
-    const settle = () => {
-        if (!busy.current || current.current !== step) return;
-        if (frame.current !== null) cancelAnimationFrame(frame.current);
-        frame.current = requestAnimationFrame(() => {
-            frame.current = null;
-            if (current.current !== step) return;
-            const el = boxRef.current;
-            if (el && window.matchMedia("(max-width: 1023px)").matches) {
-                const stage = stageRef.current;
-                const pinned = (stage?.offsetHeight ?? 0) + (stage ? Math.max(0, parseFloat(getComputedStyle(stage).top) || 0) : 0) + 12;
-                window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - pinned), behavior: "instant" });
-            }
-            busy.current = false;
-            setMoving(false);
-        });
-    };
-    const pick = () => {
-        if (picked || busy.current) return;
-        setPicked(true);
-        track("cert_drop_step", { step: "nominal" });
-    };
-
-    const panel = (i: number) => {
-        if (i === 0) return <WhoPanel cfg={cfg} update={update} idp="cd" />;
-        if (i === 1) return <SkinPanel cfg={cfg} update={update} idp="cd" />;
-        if (i === 2) return <WishPanel cfg={cfg} update={update} idp="cd" />;
-        return <NominalPanel cfg={cfg} update={update} idp="cd" onPick={pick} />;
-    };
-
-    const st = WIZARD[step];
-    const sum = `${digitGroups(cfg.nominal).join(" ")}\u00A0₽`;
-    return (
-        <div>
-            <div ref={boxRef} className="overflow-hidden px-0.5 pb-0.5">
-                <p className="sr-only" aria-live="polite">
-                    Шаг {step + 1} из {WIZARD.length}
-                </p>
-                <ol className={`${s.configProgress} mb-7 grid grid-cols-4 gap-2`} aria-label="Шаги">
-                    {WIZARD.map((item, i) => (
-                        <li
-                            key={item.id}
-                            aria-current={i === step ? "step" : undefined}
-                            data-done={i < step || undefined}
-                            className="min-w-0 font-inter text-[11px] font-medium sm:text-[12px]"
-                        >
-                            <span className="mb-2 block h-0.5 rounded-full transition-colors" aria-hidden />
+            <div className="mt-3 flex items-center gap-3">
+                <label htmlFor={`${idp}-wish-group`} className="font-inter text-[14px] font-semibold text-[#e5e6f1]">
+                    Тема
+                </label>
+                <select id={`${idp}-wish-group`} value={group} onChange={(e) => onGroup(e.target.value)} className={`${input} min-w-0 flex-1 !px-3`}>
+                    <option value="all" className="bg-[#13131b]">
+                        Все варианты
+                    </option>
+                    {WISH_GROUPS.map((item) => (
+                        <option key={item.id} value={item.id} className="bg-[#13131b]">
                             {item.label}
-                        </li>
+                        </option>
                     ))}
-                </ol>
-                <AnimatePresence mode="wait" initial={false} custom={dir}>
-                    <motion.div
-                        key={st.id}
-                        custom={dir}
-                        initial={{ x: dir * 48, opacity: 0 }}
-                        animate={{ x: 0, opacity: 1 }}
-                        exit={{ x: dir * -48, opacity: 0 }}
-                        transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-                        onAnimationComplete={settle}
-                    >
-                        <h3 className="mb-4 font-inter text-[22px] font-medium tracking-[-0.01em] text-[#eef0f5] sm:text-[24px]">{st.title}</h3>
-                        {panel(step)}
-                    </motion.div>
-                </AnimatePresence>
-                <div className="mt-5 flex items-stretch gap-2">
-                    {step > 0 && (
-                        <button type="button" disabled={moving} onClick={() => go(step - 1)} className={`${secondaryBtn} h-12 min-w-[92px] px-3 text-[14px]`}>
-                            <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
-                            Назад
-                        </button>
-                    )}
-                    {step < LAST ? (
-                        <button type="button" disabled={moving} onClick={() => next()} className={primaryBtn}>
-                            <span>{st.next}</span>
-                            <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
-                        </button>
-                    ) : !picked ? (
-                        <button type="button" disabled={moving} onClick={pick} className={primaryBtn}>
-                            Оставить <span className="whitespace-nowrap">{sum}</span>
-                        </button>
-                    ) : (
-                        <p className="self-center font-inter text-[14px] font-medium text-[#eef0f5]">Выбрано {sum}</p>
-                    )}
-                </div>
-                {step < LAST && (
-                    <button
-                        type="button"
-                        disabled={moving}
-                        onClick={() => next(true)}
-                        aria-label={`Пропустить шаг «${st.label}»`}
-                        className="mt-1 inline-flex min-h-11 w-full items-center justify-center rounded-lg font-inter text-[14px] font-medium text-[#a3a9b8] underline decoration-white/25 underline-offset-4 transition-colors hover:text-[#eef0f5] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                    >
-                        Пропустить
-                    </button>
-                )}
+                </select>
             </div>
-
-            <div ref={ctaRef} className="min-h-px">
-                <AnimatePresence initial={false}>
-                    {picked && step === LAST && !moving && (
-                        <motion.div
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                            className="mt-4"
-                        >
-                            <div className="flex flex-col gap-3">
-                                <BuyButton nominal={cfg.nominal} place="wizard" onBuy={onBuy} size="lg" className="w-full" />
-                                <button type="button" onClick={onOpenCase} className={`${secondaryBtn} h-12 px-6 text-[15px]`}>
-                                    <Package className="h-4 w-4 text-[#a3a9b8]" aria-hidden />
-                                    Посмотреть, как откроется подарок
-                                </button>
+            <button type="button" onClick={generate} aria-controls={`${idp}-msg`} className={`${secondaryBtn} mt-2.5 min-h-12 w-full gap-2 px-3 text-[15px]`}>
+                <Shuffle className="h-4 w-4 shrink-0" aria-hidden />
+                Подобрать пожелание
+            </button>
+            <span className="sr-only" role="status">
+                {announcement}
+            </span>
+            <details className={css.prewritten}>
+                <summary className="cursor-pointer rounded-md py-3 text-[#e5e6f1] underline decoration-white/25 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                    Все пожелания
+                </summary>
+                <div className="max-h-64 overflow-y-auto overscroll-contain pb-1">
+                    {(mood ? [mood] : WISH_GROUPS).map((item) => (
+                        <details key={item.id} open={!!mood}>
+                            <summary className="cursor-pointer py-3 font-semibold text-white">{item.label}</summary>
+                            <div className="grid gap-2 pb-2">
+                                {item.wishes.map((w) => {
+                                    const on = cfg.message === w;
+                                    return (
+                                        <button
+                                            key={w}
+                                            type="button"
+                                            onClick={() => {
+                                                seen.add(w);
+                                                put(w);
+                                            }}
+                                            aria-pressed={on}
+                                            className={`min-h-11 rounded-xl border px-3 py-2.5 text-left text-[15px] font-medium leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                                                on ? "border-transparent bg-[#ff2e63] text-[#09090c]" : "border-white/12 bg-white/[0.03] text-[#e5e6f1] hover:border-white/30"
+                                            }`}
+                                        >
+                                            {w}
+                                        </button>
+                                    );
+                                })}
                             </div>
-                            <p className="mt-3 text-center font-inter text-[13px] leading-relaxed text-[#7a8296]">
-                                Оплата картой или через СБП. Промокод и ссылка на подарок придут сразу после оплаты.
-                            </p>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
-            </div>
+                        </details>
+                    ))}
+                </div>
+            </details>
         </div>
     );
 }
 
-/* ── Hero ────────────────────────────────────────────────────────────── */
+
+const steps = ["Дизайн", "Повод", "Сумма", "Эффекты", "Кому", "Текст"];
+const titles = ["Выберите обложку", "Какой повод?", "Сколько подарить?", "Эффекты на карте", "Кому дарите?", "Ваше пожелание", "Ваш сертификат"];
+const stepIcons = [Images, PartyPopper, CreditCard, Sparkles, UserRound, MessageSquareText];
+const ids = ["skin", "occasion", "nominal", "effects", "who", "wish", "review"];
+const nextLabel = ["Выбрать повод","Выбрать сумму","Выбрать эффекты","Указать имена","Добавить пожелание","Проверить подарок"];
+const secondaryBtn = "inline-flex items-center justify-center rounded-full bg-white/[0.065] text-[#e5e6f1] hover:bg-white/10";
 
 type StudioProps = {
     cfg: GiftConfig;
     update: Update;
     rates: Rates;
-    onOpenCase: () => void;
+    step: number;
+    paused: boolean;
+    setStep: (n: number) => void;
+    completed: number;
+    setCompleted: (mask: number) => void;
+    editing: boolean;
+    setEditing: (value: boolean) => void;
+    onPreview: () => void;
     onBuy: (place: string) => void;
-    ctaRef: React.Ref<HTMLDivElement>;
 };
 
-export default function Studio({ cfg, update, rates, onOpenCase, onBuy, ctaRef }: StudioProps) {
-    const stageRef = useRef<HTMLDivElement>(null);
-    const landed = useInView(stageRef, { once: true, amount: 0.35 });
+export default function Studio({cfg, update, rates, step, setStep, completed, setCompleted, editing, setEditing, paused, onPreview, onBuy}: StudioProps) {
+    const effect = cardEffect(cfg.effect, cfg.nominal);
+    const [wishGroup, setWishGroup] = useState<string>();
+    const wishHistory = useRef(new Set<string>());
+    const box = useRef<HTMLDivElement>(null);
+    const heading = useRef<HTMLHeadingElement>(null);
+    const [direction, setDirection] = useState(1);
+    const [uploading, setUploading] = useState(false);
 
-    // Phones: the card stays pinned under the header while the form scrolls
-    // beneath it; while the keyboard is open it shrinks so the field stays visible.
-    const [typing, setTyping] = useState(false);
-    const isTextField = (el: EventTarget) =>
-        el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && el.type !== "range" && el.type !== "file");
-    const onFormFocus = (e: React.FocusEvent) => {
-        if (isTextField(e.target) && window.matchMedia("(max-width: 1023px)").matches) setTyping(true);
+    const [copied, setCopied] = useState(false);
+    const [fallback, setFallback] = useState("");
+    const review = step === steps.length;
+    const confirmed = (i: number) => !!(completed & (1 << i));
+    const summary = [
+        skinName(cfg.skin),
+        occasionLabel(cfg),
+        formatRub(cfg.nominal),
+        effect?.name ?? "Без эффекта",
+        [cfg.to.trim(), cfg.from.trim()].filter(Boolean).join(" · ") || "Без имён",
+        cfg.message.trim() || "Без пожелания",
+    ];
+    const saveDraft = async () => {
+        const url = new URL(location.pathname, location.origin);
+        url.search = configToQuery(cfg, {draft:`6.${completed}.0`});
+        url.hash = "studio";
+        try {
+            await navigator.clipboard.writeText(url.href);
+            setCopied(true);
+        } catch { setFallback(url.href); }
     };
-    const onFormBlur = (e: React.FocusEvent) => {
-        if (isTextField(e.target)) setTyping(false);
+
+    const valid = () => {
+        if (box.current?.querySelector('[aria-busy="true"]')) return false;
+        const field = box.current?.querySelector<HTMLInputElement>("[data-gift-nominal]");
+        return !field || field.reportValidity();
     };
-    const solo = spendCombo(cfg.nominal, rates.solo);
-    // «Хватит на 8 ч в соло-комнате, 2 напитка, шоколадку и сэндвич»: one list, the form that follows «на».
-    const soloBar = barMix(solo.bar, true);
 
-
+    const go = (n: number, skip = false, change = false) => {
+        if (uploading || (!skip && !valid())) return;
+        setCopied(false);
+        setFallback("");
+        setEditing(change);
+        if (!review && (skip || n > step)) {
+            setCompleted(skip ? completed & ~(1 << step) : completed | (1 << step));
+        }
+        track("cert_drop_step", {step: ids[step], next: ids[n]});
+        setDirection(n > step ? 1 : -1);
+        setStep(n);
+        requestAnimationFrame(() => {
+            heading.current?.focus({preventScroll: true});
+            const el = box.current;
+            if (!el) return;
+            if (window.innerWidth <= 760 && window.innerHeight > 520) {
+                el.closest("section")?.scrollIntoView({block:"start",behavior:"instant"});
+            } else if (el.getBoundingClientRect().top < 0 || el.getBoundingClientRect().bottom > window.innerHeight) {
+                el.scrollIntoView({block: "start", behavior: "instant"});
+            }
+        });
+    };
+    const advance = (skip = false) => go(editing ? steps.length : step + 1, skip);
+    const order = () => {
+        if (!confirmed(2)) go(2, false, true);
+        else if (valid()) onBuy("wizard");
+    };
     return (
-        <section id="studio" className="relative z-[2] pb-14 pt-14 sm:pt-20 lg:pb-20 lg:pt-24">
-            <div className="mx-auto grid grid-cols-1 max-w-[1280px] gap-x-16 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)]">
-                {/* Headline */}
-                <div className="text-center lg:col-start-2 lg:row-start-1 lg:text-left">
-                    <h2 className={`${s.display} text-[clamp(1.5rem,6vw,2.1rem)] leading-[1.08] text-[#eef0f5] sm:text-[2.4rem] lg:text-[clamp(2rem,2.7vw,2.8rem)]`}>
-                        Соберите свой сертификат
-                    </h2>
+        <section id="studio" className={css.studio} tabIndex={-1} aria-labelledby="gift-build">
+            <div className={css.wrap}>
+                <div className={css.builderTitle}>
+                    <h2 id="gift-build">Соберите <em>подарок</em></h2>
                 </div>
-
-                {/* Stage with the live card */}
-                <div
-                    ref={stageRef}
-                    className={`${s.stage} ${s.stagePinned} relative mt-3 lg:sticky lg:top-24 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-2 lg:self-start`}
-                >
-                    {/* the card fades in the first time the constructor comes into view */}
-                    <motion.div
-                        initial={{ y: 12, opacity: 0 }}
-                        animate={landed ? { y: 0, opacity: 1 } : undefined}
-                        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                        className={`relative z-[1] sm:w-[300px] lg:w-[min(100%,410px)] ${
-                            typing ? "w-[132px]" : "w-[clamp(160px,min(54vw,calc(37svh*0.714)),250px)]"
-                        }`}
-                    >
-                        <HoloCard cfg={cfg} />
-                    </motion.div>
-                    <div className={`${s.pedestal} ${typing ? "hidden lg:block" : ""}`} aria-hidden />
-
-                    {solo.units > 0 && (
-                        <p className={`relative z-[1] mt-1 text-center font-inter text-[12px] leading-snug text-[#a3a9b8] sm:mt-2 sm:text-[14px] ${typing ? "hidden lg:block" : ""}`}>
-                            Хватит на <b className="font-medium text-[#eef0f5]">{solo.units} ч в соло-комнате</b>
-                            {solo.bar > 0 && (
-                                <>
-                                    {soloBar.includes(" и ") ? ", " : " и "}
-                                    <b className="font-medium text-[#eef0f5]">{soloBar}</b>
-                                </>
-                            )}
-                        </p>
-                    )}
+                <div className={css.stage} data-phase={ids[step]} style={{ "--tint": effect?.color ?? "#ff3368" } as React.CSSProperties}>
+                    <div className={css.pow} key={cfg.skin + (cfg.effect || "")} aria-hidden />
+                    <div className={css.live}>
+                        <HoloCard cfg={cfg} idle={!paused} tilt={!paused} />
+                        {step === 3 && !paused && <Celebration key={cfg.effect} cfg={cfg} />}
+                    </div>
+                    <button type="button" className={css.simpleLink} onClick={() => { if (valid()) onPreview(); }}>
+                        <Rotate3D aria-hidden /> Посмотреть сертификат
+                    </button>
                 </div>
-
-                {/* The same four steps on phones and desktops */}
-                <div className="relative z-[1] mt-4 lg:col-start-2 lg:row-start-2 lg:mt-8" onFocus={onFormFocus} onBlur={onFormBlur}>
-                    <CertificateWizard cfg={cfg} update={update} onBuy={onBuy} onOpenCase={onOpenCase} stageRef={stageRef} ctaRef={ctaRef} />
+                <div className={css.editor} ref={box} data-step={ids[step]}>
+                    <div className={css.meter} aria-hidden><span style={{transform: "scaleX(" + Math.min(1, (step + 1) / steps.length) + ")"}} /></div>
+                    {!review && <nav aria-label="Настроить сертификат">
+                        {steps.map((text, i) => {
+                            const Icon = stepIcons[i];
+                            return <button type="button" key={text} aria-label={text} disabled={uploading} data-completed={confirmed(i)} aria-current={step === i ? "step" : undefined} onClick={() => go(i)}>
+                                <Icon aria-hidden /> <span>{text}</span>
+                            </button>;
+                        })}
+                    </nav>}
+                    <div className={css.fields} key={step} data-back={direction < 0}>
+                        <div className={css.prompt} data-editing={editing}>
+                            <h3 ref={heading} tabIndex={-1}>{titles[step]}</h3>
+                            {!review && <span aria-live="polite">{step + 1} / {steps.length}</span>}
+                        </div>
+                        {!review && !editing && <button className={css.skip} type="button" disabled={uploading}
+                            onClick={() => advance(true)}>Пропустить пока <ArrowRight size={17}/></button>}
+                        {step === 0 && <SkinPanel cfg={cfg} update={update} uploading={uploading} setUploading={setUploading} />}
+                        {step === 1 && <OccasionPanel cfg={cfg} update={update} />}
+                        {step === 2 && <NominalPanel cfg={cfg} update={update} rates={rates} />}
+                        {step === 3 && <EffectPicker cfg={cfg} update={update} />}
+                        {step === 4 && <WhoPanel cfg={cfg} update={update} idp="cd" />}
+                        {step === 5 && <WishPanel cfg={cfg} update={update} idp="cd" seen={wishHistory.current} group={wishGroup ?? suggestedMood(cfg)} onGroup={setWishGroup} />}
+                        {review && <div className={css.review}>
+                            {steps.map((label, i) => <button key={ids[i]} type="button" onClick={() => go(i, false, true)}>
+                                <span>{label}</span>
+                                <b>{summary[i]}</b>
+                                <span>{confirmed(i) ? <Pencil size={17} aria-label="Изменить" /> :
+                                    i === 2 ? "Выбрать" : "Дополнить"}</span>
+                            </button>)}
+                            <button type="button" onClick={saveDraft} className={css.saveDraft} aria-live="polite">
+                                <Link2 size={20} /> {copied ? "Ссылка на черновик скопирована" : "Скопировать ссылку на черновик"}
+                            </button>
+                            {fallback && <input readOnly aria-label="Ссылка на черновик" value={fallback} onFocus={e => e.currentTarget.select()} />}
+                        </div>}
+                    </div>
+                    <div className={css.actions}>
+                        {step > 0 && !editing && <button className={css.back} disabled={uploading} onClick={() => go(step - 1)} type="button" aria-label="Назад"><ChevronLeft /></button>}
+                        {!review ?
+                            <button className={css.action} type="button" disabled={uploading} onClick={() => advance()}>{uploading ? "Загрузка…" : editing ? (step === 2 ? `Подтвердить ${formatRub(cfg.nominal)}` : "Вернуться к итогу") : nextLabel[step]} <ArrowRight /></button> :
+                            <button className={css.action} type="button" onClick={order}>{confirmed(2) ? "Оформить за " + formatRub(cfg.nominal) : "Выбрать сумму"} <ArrowRight /></button>}
+                    </div>
                 </div>
             </div>
         </section>
